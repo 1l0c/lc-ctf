@@ -109,14 +109,14 @@
       "takeaway": "Takeaways"
     },
     "openSolution": {
-      "help": "Stuck? Your team can open the solution, but then it gets 0 points for this lab.",
+      "help": "Stuck? Your team can open the solution. It keeps its points, but can't earn any more on this lab.",
       "button": "Show solution",
       "confirmTitle": "Show the solution?",
-      "warning": "Your whole team gets 0 points for this lab.",
-      "lose": "You lose the {points} point you have on it. | You lose the {points} points you have on it.",
-      "final": "Later answers on this lab earn nothing, and it does not count as solved on the leaderboard. This cannot be undone.",
+      "warning": "Your team can't earn any more points on this lab.",
+      "keep": "You keep the {points} point you already have. | You keep the {points} points you already have.",
+      "final": "Every question, flag and fix you have not solved yet becomes worth 0 points. This cannot be undone.",
       "confirm": "Show solution",
-      "opened": "Your team opened the solution, so this lab is worth 0 points to you. You can still finish it for practice."
+      "opened": "Your team opened the solution. You keep the points you had, and the remaining tasks are worth 0. You can still finish them for practice."
     },
     "source": {
       "title": "Source code",
@@ -418,7 +418,7 @@
       "solutionShown": "The solution of {slug} is visible to teams.",
       "solutionHidden": "The solution of {slug} is hidden.",
       "preset": "Lab preset applied.",
-      "onDemandOn": "Teams can now open solutions. Opening one costs all the points of its lab.",
+      "onDemandOn": "Teams can now open solutions. A team that opens one can't earn any more points on that lab.",
       "onDemandOff": "Teams can no longer open solutions. Those already opened stay open.",
       "lifetime": "Default instance lifetime set to {minutes} minutes.",
       "maxInstances": "Teams can now run {count} instance at a time. | Teams can now run {count} instances at a time.",
@@ -469,7 +469,7 @@
     },
     "onDemand": {
       "title": "Teams can open solutions",
-      "help": "Each lab gets a Show solution button. A team that uses it gets 0 points for that lab, after a warning."
+      "help": "Each lab gets a Show solution button. A team that uses it, after a warning, keeps its points but can't earn any more on that lab."
     },
     "freeze": {
       "title": "Leaderboard freeze",

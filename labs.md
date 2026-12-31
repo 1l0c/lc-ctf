@@ -63,7 +63,8 @@ Rules:
 - **Hints:** one per guiding question (costs 5 points, half the question) and one for the
   flag of each lab or stage (costs 10 points).
 - **Solution on demand** (a Control page setting, off by default): a team can open a lab's
-  solution after a warning; the lab is then worth 0 points to that team, for good.
+  solution after a warning. It keeps its points on that lab; what it has not solved yet is
+  worth 0 points to it, for good.
 - **Ties:** the team whose last flag capture was earliest wins, then the team with fewer
   hints. Questions and fix answers do not affect the tie-break.
 - **Leaderboard freeze:** the public ranking stops moving at 90% of the session time (a

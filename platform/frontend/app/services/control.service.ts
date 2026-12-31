@@ -156,7 +156,7 @@ export default class ControlService {
     return this.basic(SET_SOLUTION_REVEALED_MUTATION, 'setSolutionRevealed', { slug, revealed })
   }
 
-  /** Lets teams open a lab's solution themselves, for all the points of that lab. */
+  /** Lets teams open a lab's solution themselves, and then earn no more points on it. */
   setSolutionsOnDemand(enabled: boolean): Promise<BasicPayload> {
     return this.basic(SET_SOLUTIONS_ON_DEMAND_MUTATION, 'setSolutionsOnDemand', { enabled })
   }

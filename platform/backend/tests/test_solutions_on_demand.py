@@ -1,4 +1,4 @@
-"""Solutions on demand: a team opens a lab's solution and gives up the lab's points."""
+"""Solutions on demand: a team opens a lab's solution and can earn no more points on the lab."""
 
 import pytest
 
@@ -42,50 +42,66 @@ def test_off_by_default(labs, team, running):
     assert not SolutionOpened.objects.exists()
 
 
-def test_opening_takes_every_point_of_the_lab(labs, team, on_demand):
+def test_the_team_keeps_what_it_earned_before(labs, team, on_demand, clock):
     solve(team)
     before = row(team)
-    assert before.score == 100 and before.flags == 1 and before.fixes == 1
+    assert before.score == 100
+    clock.advance(1)
     assert solutions.open_solution(team, labs[SLUG]).ok
-    after = row(team)
-    assert (after.score, after.flags, after.fixes, after.last_flag_at) == (0, 0, 0, None)
-    assert scoring.team_score(team.id) == 0
-    progress = scoring.lab_progress(team.id, labs[SLUG])
-    assert progress.points == 0 and progress.tasks_done == progress.tasks_total
+    assert row(team) == before
+    assert scoring.team_score(team.id) == 100
+    assert scoring.lab_progress(team.id, labs[SLUG]).points == 100
     stage_id = labs[SLUG].stages.get().id
-    assert scoring.stage_scores()[stage_id].solves == 0
+    assert scoring.stage_scores()[stage_id].solves == 1
+    assert [s.team_id for s in scoring.stage_solvers()[stage_id]] == [team.id]
+
+
+def test_nothing_more_can_be_earned_after_opening(labs, team, on_demand, clock):
+    assert submissions.submit_answer(team, task(SLUG, "main", "q1").id, "price").points_awarded == 10
+    clock.advance(1)
+    solutions.open_solution(team, labs[SLUG])
+    clock.advance(1)
+    flag = submissions.submit_answer(team, task(SLUG, "main", "flag").id, flag_of(team.id, SLUG))
+    question = submissions.submit_answer(team, task(SLUG, "main", "q2").id, "checkout")
+    fix = Task.objects.get(stage__lab__slug=SLUG, kind="fix")
+    fixed = submissions.submit_fix(team, fix.id, fix.options.get(correct=True).id)
+    for result in (flag, question, fixed):
+        assert result.correct and result.points_awarded == 0
+    submissions.submit_answer(team, task(SLUG, "main", "q3").id, "400")
+    after = row(team)
+    assert (after.score, after.flags, after.fixes, after.last_flag_at) == (10, 0, 0, None)
+    progress = scoring.lab_progress(team.id, labs[SLUG])
+    assert progress.points == 10 and progress.tasks_done == progress.tasks_total
+    # Finishing with the solution in hand is not a solve.
+    stage_id = labs[SLUG].stages.get().id
     assert stage_id not in scoring.stage_solvers()
+    assert scoring.stage_scores()[stage_id].solves == 0
 
 
-def test_hints_do_not_push_the_lab_below_zero(labs, team, on_demand):
-    hinted = Task.objects.filter(stage__lab__slug=SLUG).exclude(hint="").first()
-    assert hints.take_task_hint(team, hinted).ok
-    assert row(team).score < 0
+def test_hints_cost_only_before_opening(labs, team, on_demand, clock):
+    first, second = Task.objects.filter(stage__lab__slug=SLUG).exclude(hint="")[:2]
+    assert hints.take_task_hint(team, first).ok
+    paid = row(team)
+    assert paid.score < 0 and paid.hints == 1
+    clock.advance(1)
     solutions.open_solution(team, labs[SLUG])
-    assert row(team).score == 0 and row(team).hints == 0
-    assert scoring.lab_progress(team.id, labs[SLUG]).points == 0
+    clock.advance(1)
+    assert hints.take_task_hint(team, second).ok
+    assert row(team) == paid
+    assert scoring.lab_progress(team.id, labs[SLUG]).points == paid.score
 
 
-def test_later_answers_are_accepted_for_no_points(labs, team, on_demand):
-    solutions.open_solution(team, labs[SLUG])
-    result = submissions.submit_answer(team, task(SLUG, "main", "q1").id, "price")
-    assert result.correct and result.points_awarded == 0
-    solve_flag = submissions.submit_answer(team, task(SLUG, "main", "flag").id, flag_of(team.id, SLUG))
-    assert solve_flag.correct and solve_flag.points_awarded == 0
-    assert row(team).score == 0
-
-
-def test_other_teams_and_other_labs_keep_their_points(labs, team, make_team, on_demand):
+def test_other_teams_and_other_labs_still_earn(labs, team, make_team, on_demand, clock):
     other = make_team("Bravo")
+    solutions.open_solution(team, labs[SLUG])
+    clock.advance(1)
     solve(team)
     solve(other)
+    assert row(team).score == 0 and row(other).score == 100
     elsewhere = Task.objects.filter(kind="flag").exclude(stage__lab__slug=SLUG).order_by("id").first()
     stage = elsewhere.stage
-    assert submissions.submit_answer(team, elsewhere.id, flag_of(team.id, stage.lab.slug, stage.key)).correct
-    both = row(team).score
-    solutions.open_solution(team, labs[SLUG])
-    assert row(team).score == both - 100 > 0
-    assert row(other).score == 100
+    result = submissions.submit_answer(team, elsewhere.id, flag_of(team.id, stage.lab.slug, stage.key))
+    assert result.points_awarded == row(team).score > 0
     assert [s.team_name for s in scoring.stage_solvers()[labs[SLUG].stages.get().id]] == ["Bravo"]
 
 
@@ -111,20 +127,17 @@ def test_needs_a_running_session(labs, team, on_demand):
     assert solutions.open_solution(team, labs[SLUG]).error == "event_not_running"
 
 
-def test_the_frozen_leaderboard_does_not_show_it(labs, team, make_team, on_demand, clock):
-    viewer = make_team("Bravo")
-    solve(team)
+def test_freeze_and_final_ranking(labs, team, on_demand, clock):
+    submissions.submit_answer(team, task(SLUG, "main", "q1").id, "price")
     clock.advance(55 * 60)
     assert event_service.is_frozen()
-    clock.advance(1)
     solutions.open_solution(team, labs[SLUG])
-    stage_id = labs[SLUG].stages.get().id
-    assert row(team).score == 100
-    assert len(scoring.stage_solvers(viewer_team_id=viewer.id)[stage_id]) == 1
-    assert stage_id not in scoring.stage_solvers(viewer_team_id=team.id)
-    assert scoring.team_score(team.id) == 0
+    clock.advance(1)
+    submissions.submit_answer(team, task(SLUG, "main", "q2").id, "checkout")
+    assert row(team).score == scoring.team_score(team.id) == 10
     event_service.end_event()
-    assert row(team).score == 0
+    assert row(team).score == 10
+    assert scoring.lab_progress(team.id, labs[SLUG]).points == 10
 
 
 def test_reset_closes_opened_solutions_and_keeps_the_setting(labs, team, on_demand):
@@ -170,3 +183,21 @@ def test_api_refuses_without_a_team_or_for_a_hidden_lab(api, team_api, labs, on_
     lab.enabled = False
     lab.save()
     assert team_api(OPEN)["openSolution"] == {"ok": False, "error": "unknown_lab"}
+
+
+def test_api_unsolved_tasks_are_worth_nothing_after_opening(team_api, labs, on_demand, clock):
+    query = '{ lab(slug: "guided-demo") { teamPoints stages { tasks { id kind points hintCost done } } } }'
+
+    def tasks():
+        return team_api(query)["lab"]["stages"][0]["tasks"]
+
+    first = tasks()[0]
+    assert first["points"] == 10
+    answer = 'mutation($t: ID!) { submitAnswer(taskId: $t, answer: "price") { correct } }'
+    assert team_api(answer, {"t": first["id"]})["submitAnswer"]["correct"] is True
+    clock.advance(1)
+    team_api(OPEN)
+    solved, *rest = tasks()
+    assert solved["done"] is True and solved["points"] == 10
+    assert rest and all(t["points"] == 0 and t["hintCost"] == 0 for t in rest)
+    assert team_api(query)["lab"]["teamPoints"] == 10

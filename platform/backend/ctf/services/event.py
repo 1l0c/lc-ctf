@@ -314,7 +314,7 @@ def set_max_instances(count: int) -> Result:
 
 
 def set_solutions_on_demand(enabled: bool) -> Result:
-    """Let teams open a lab's solution for all its points, or stop that. Opened solutions stay open."""
+    """Let teams open a lab's solution (and earn no more on it), or stop that. Opened solutions stay open."""
     event = Event.load()
     event.solutions_on_demand = enabled
     event.save(update_fields=["solutions_on_demand"])

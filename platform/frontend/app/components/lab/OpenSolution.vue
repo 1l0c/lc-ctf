@@ -5,7 +5,7 @@ import ConfirmDialog from '~/components/common/ConfirmDialog.vue'
 import type { Lab } from '~/graphql/types'
 import { useServices } from '~/services'
 
-// A team opens the solution itself and gives up every point of the lab.
+// A team opens the solution itself keeps its points, and can earn no more on the lab.
 const props = defineProps<{ lab: Pick<Lab, 'slug' | 'teamPoints'> }>()
 const emit = defineEmits<{ opened: [] }>()
 const { t } = useI18n()
@@ -57,7 +57,7 @@ async function open() {
       <v-alert type="warning" class="mb-3">{{ $t('lab.openSolution.warning') }}</v-alert>
       <p>
         <template v-if="lab.teamPoints > 0">
-          {{ $t('lab.openSolution.lose', { points: lab.teamPoints }, lab.teamPoints) }}
+          {{ $t('lab.openSolution.keep', { points: lab.teamPoints }, lab.teamPoints) }}
         </template>
         {{ $t('lab.openSolution.final') }}
       </p>

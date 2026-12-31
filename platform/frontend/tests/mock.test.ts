@@ -200,12 +200,17 @@ describe('dev mock API', () => {
     expect((await services.control.setSolutionsOnDemand(true)).ok).toBe(true)
     expect((await services.control.getControl())!.solutionsOnDemand).toBe(true)
     expect((await services.labs.getLab('notes'))!.canOpenSolution).toBe(true)
+    const notesBefore = (await services.labs.getLab('notes'))!
     expect((await services.labs.openSolution('notes')).ok).toBe(true)
     const openedLab = (await services.labs.getLab('notes'))!
     expect(openedLab.solution).toBeTruthy()
     expect(openedLab.solutionOpened).toBe(true)
     expect(openedLab.canOpenSolution).toBe(false)
-    expect(openedLab.teamPoints).toBe(0)
+    // It keeps what it had, and every unsolved task is worth 0.
+    expect(openedLab.teamPoints).toBe(notesBefore.teamPoints)
+    const openTasks = openedLab.stages.flatMap((s) => s.tasks).filter((task) => !task.done)
+    expect(openTasks.length).toBeGreaterThan(0)
+    expect(openTasks.every((task) => task.points === 0)).toBe(true)
 
     // Labs: presets, switches, solutions.
     await services.control.applyLabPreset('none')

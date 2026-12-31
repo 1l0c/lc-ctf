@@ -1,8 +1,10 @@
-"""Solutions on demand: a team opens a lab's solution itself and gives up the lab's points.
+"""Solutions on demand: a team opens a lab's solution itself and can earn no more points on the lab.
 
-Off by default; the facilitator switches it on for the session. Opening is final: the lab is worth
-0 points to that team from then on, whatever it had earned or answers later (see ``scoring``).
+Off by default; the facilitator switches it on for the session. Opening is final. The
+team keeps the points it has on the lab; what it answers later is worth 0 points (see ``scoring``).
 """
+
+from datetime import datetime
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -11,7 +13,7 @@ from ctf.models import Event, Lab, SolutionOpened, Team
 from ctf.services import event as event_service
 from ctf.services.results import Result
 
-OPENED = "Solution opened: this lab is now worth 0 points to your team."
+OPENED = "Solution opened: your team can earn no more points on this lab."
 
 
 def can_open(lab: Lab, event: Event) -> bool:
@@ -25,15 +27,15 @@ def can_open(lab: Lab, event: Event) -> bool:
     )
 
 
-def opened_lab_ids(team_id: int | None) -> set[int]:
-    """Labs whose solution the team opened."""
+def opened_labs(team_id: int | None) -> dict[int, datetime]:
+    """Labs whose solution the team opened, and when: ``{lab_id: opened at}``."""
     if team_id is None:
-        return set()
-    return set(SolutionOpened.objects.filter(team_id=team_id).values_list("lab_id", flat=True))
+        return {}
+    return dict(SolutionOpened.objects.filter(team_id=team_id).values_list("lab_id", "created_at"))
 
 
 def open_solution(team: Team | None, lab: Lab | None) -> Result:
-    """Show a lab's solution to a team, for all its points on the lab. Idempotent.
+    """Show a lab's solution to a team, which then earns no more points on the lab. Idempotent.
 
     Free, and not recorded, when the facilitator has revealed the solution to everyone.
     Errors: no_team, unknown_lab, no_solution, event_not_running, solutions_off.
@@ -44,7 +46,7 @@ def open_solution(team: Team | None, lab: Lab | None) -> Result:
         return Result.failure("unknown_lab", "No such lab.")
     if lab.solution_revealed:
         return Result.success("The solution is already shown to everyone.")
-    if lab.id in opened_lab_ids(team.id):
+    if lab.id in opened_labs(team.id):
         return Result.success("Solution already opened.")
     if not lab.solution:
         return Result.failure("no_solution", "This lab has no solution to show.")

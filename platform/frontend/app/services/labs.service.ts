@@ -266,7 +266,7 @@ export default class LabsService {
     return data.takeTaskHint
   }
 
-  /** Shows the solution to the team, which then gets 0 points for the lab. */
+  /** Shows the solution to the team, which then earns no more points on the lab. */
   async openSolution(labSlug: string): Promise<BasicPayload> {
     const data = await gqlRequest<{ openSolution: BasicPayload }>(
       this.$axios,

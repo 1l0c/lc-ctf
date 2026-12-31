@@ -85,7 +85,7 @@ export type Control = {
   labs: Array<ControlLab>;
   /** Instances one team may run at once (1 to 10, default 1). */
   maxInstances: Scalars['Int']['output'];
-  /** Teams may open a lab's solution themselves, for all the points of that lab (default false). */
+  /** Teams may open a lab's solution themselves, and then earn no more points on it (default false). */
   solutionsOnDemand: Scalars['Boolean']['output'];
   teams: Array<ControlTeam>;
   wrongAnswers: Array<WrongAnswer>;
@@ -233,7 +233,7 @@ export type Lab = {
   __typename?: 'Lab';
   /** Security advisories for the advisory viewer (lab.toml [[advisories]]; empty when none). */
   advisories: Array<Advisory>;
-  /** The viewer's team may open the solution now, for all its points on this lab. */
+  /** The viewer's team may open the solution now, and then earns no more points on this lab. */
   canOpenSolution: Scalars['Boolean']['output'];
   category: Scalars['String']['output'];
   /** Repository history for the commit viewer, newest first (lab.toml [[commits]]; empty when none). */
@@ -255,7 +255,7 @@ export type Lab = {
   solutionAnswers?: Maybe<Array<SolutionAnswer>>;
   /** The correct option of each fix question. Revealed with the solution; null until then. */
   solutionFixes?: Maybe<Array<SolutionFix>>;
-  /** The viewer's team opened the solution: the lab is worth 0 points to it, whatever it answers. */
+  /** The viewer's team opened the solution: it keeps its points, and what it answers later is worth 0 (Task.points). */
   solutionOpened: Scalars['Boolean']['output'];
   /** Teams that solved the whole lab, first one first: every task of a guided lab, every flag of a chained lab. */
   solvers: Array<Solver>;
@@ -338,7 +338,7 @@ export type Mutation = {
   setSolutionRevealed: BasicPayload;
   /** Let teams open solutions themselves (off by default). Solutions already opened stay open. */
   setSolutionsOnDemand: BasicPayload;
-  /** The team sees the solution and gets 0 points for the lab, for good. Errors: solutions_off, event_not_running, unknown_lab, no_solution. */
+  /** The team sees the solution and earns no more points on the lab, for good. Errors: solutions_off, event_not_running, unknown_lab, no_solution. */
   openSolution: BasicPayload;
   startInstance: InstancePayload;
   stopInstance: InstancePayload;

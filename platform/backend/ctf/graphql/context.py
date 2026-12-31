@@ -8,6 +8,7 @@ anything resolved after a mutation (its payload, or the next aliased mutation) s
 
 import logging
 import secrets
+from datetime import datetime
 from functools import cached_property
 from typing import Any
 
@@ -36,7 +37,8 @@ _CACHED = (
     "captured_stage_ids",
     "hint_stage_ids",
     "hint_task_ids",
-    "opened_lab_ids",
+    "opened_labs",
+    "earned_task_ids",
     "team_instances",
     "leaderboard_rows",
     "live_rows",
@@ -223,7 +225,7 @@ class RequestContext:
         if lab.id not in self._progress:
             ids = {lab.id} | {i for i in self._labs if i not in self._progress}
             self._progress.update(
-                scoring.labs_progress(self.team_id, sorted(ids), self.event, self.scores, self.opened_lab_ids)
+                scoring.labs_progress(self.team_id, sorted(ids), self.event, self.scores, self.opened_labs)
             )
         return self._progress[lab.id]
 
@@ -255,13 +257,27 @@ class RequestContext:
         return set(HintTaken.objects.filter(team=self.team).values_list("task_id", flat=True))
 
     @cached_property
-    def opened_lab_ids(self) -> set[int]:
-        """Labs whose solution the team opened itself."""
-        return solutions.opened_lab_ids(self.team_id)
+    def opened_labs(self) -> dict[int, datetime]:
+        """Labs whose solution the team opened itself, and when."""
+        return solutions.opened_labs(self.team_id)
+
+    @cached_property
+    def earned_task_ids(self) -> set[int]:
+        """Tasks the team solved before it opened their lab's solution (only the labs it opened)."""
+        rows = Completion.objects.filter(team=self.team, task__stage__lab_id__in=list(self.opened_labs))
+        return {
+            task_id
+            for task_id, lab_id, at in rows.values_list("task_id", "task__stage__lab_id", "created_at")
+            if at < self.opened_labs[lab_id]
+        }
+
+    def worthless(self, task: Task) -> bool:
+        """True when the team opened the lab's solution before it solved this task."""
+        return task.stage.lab_id in self.opened_labs and task.id not in self.earned_task_ids
 
     def solution_visible(self, lab: Lab) -> bool:
         """Staff, everyone once the facilitator revealed it, or a team that opened it."""
-        return catalog.solution_visible(lab, self.is_staff) or lab.id in self.opened_lab_ids
+        return catalog.solution_visible(lab, self.is_staff) or lab.id in self.opened_labs
 
     def lifetime_minutes(self, lab: Lab) -> int:
         """Instance lifetime of a lab."""

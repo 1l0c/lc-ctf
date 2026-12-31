@@ -199,7 +199,7 @@ class HintTaken(models.Model):
 
 
 class SolutionOpened(models.Model):
-    """A team opened a lab's solution itself: the lab is worth 0 points to it (``scoring``)."""
+    """A team opened a lab's solution itself and earns no more points on it (``scoring``)."""
 
     team = models.ForeignKey(Team, on_delete=models.CASCADE, related_name="solutions_opened")
     lab = models.ForeignKey(Lab, on_delete=models.CASCADE, related_name="solutions_opened")
@@ -238,7 +238,7 @@ class Event(models.Model):
     default_lifetime_minutes = models.PositiveIntegerField(default=15)
     # How many lab instances one team may run at the same time.
     max_instances = models.PositiveIntegerField(default=1)
-    # Teams may open a lab's solution themselves, for all the points of that lab.
+    # Teams may open a lab's solution themselves, and then earn no more points on it.
     solutions_on_demand = models.BooleanField(default=False)
     # The public leaderboard freezes once this share of the timer is used (null: never).
     freeze_percent = models.PositiveIntegerField(null=True, blank=True, default=90)

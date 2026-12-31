@@ -122,9 +122,9 @@ count as one address, so do not run the smoke test more than about ten times an 
      not show that page to the room.
    - **Labs:** a switch per lab, presets (all, none), and a switch to reveal each
      lab's solution to teams. **Teams can open solutions** (off by default) adds a "Show
-     solution" button to each lab: after a warning, the team sees the solution and gets 0 points
-     for that lab. Teams can create a second team to read a solution for free, so leave it off
-     when the ranking matters.
+     solution" button to each lab: after a warning, the team sees the solution, keeps
+     its points, and can't earn any more on that lab. Teams can create a second team to
+     read a solution for free, so leave it off when the ranking matters.
    - **Instances per team:** how many labs a team can run at once (1 by default, up to 10).
    - **Instance lifetime:** the default for labs without their own; the session-1 labs set
      15 minutes in their `lab.toml`.

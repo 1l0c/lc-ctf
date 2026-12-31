@@ -195,7 +195,7 @@ Task keys inside a stage are stable: `q1`..`q4`, `flag`, `fix1`... GraphQL `Task
 
 `catalog` (`ctf.services.catalog`)
 - `visible_labs(is_staff, event=None) -> QuerySet[Lab]`: staff see all; teams see enabled labs once started.
-- `solutions.open_solution(team, lab) -> Result`, `solutions.can_open(lab, event)`: a team opens a solution for all its points on the lab.
+- `solutions.open_solution(team, lab) -> Result`, `solutions.can_open(lab, event)`: a team opens a solution and earns no more points on the lab.
 - `get_visible_lab(slug, is_staff) -> Lab | None`, `solution_visible(lab, is_staff) -> bool`.
 - `set_lab_enabled(slug, enabled)`, `apply_lab_preset("all" | "none")`, `set_solution_revealed(slug, revealed) -> Result`.
 

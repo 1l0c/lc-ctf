@@ -77,9 +77,9 @@ type Lab {
   solutionAnswers: [SolutionAnswer!]
   "The correct option of each fix question. Revealed with the solution; null until then."
   solutionFixes: [SolutionFix!]
-  "The viewer's team may open the solution now, for all its points on this lab."
+  "The viewer's team may open the solution now, and then earns no more points on this lab."
   canOpenSolution: Boolean!
-  "The viewer's team opened the solution: the lab is worth 0 points to it, whatever it answers."
+  "The viewer's team opened the solution: it keeps its points, and what it answers later is worth 0 (Task.points)."
   solutionOpened: Boolean!
   "Points the viewer's team currently holds on this lab."
   teamPoints: Int!
@@ -263,7 +263,7 @@ type Control {
   maxInstances: Int!
   "The leaderboard freezes once this share of the session time is used (1 to 99, default 90); null: never."
   freezePercent: Int
-  "Teams may open a lab's solution themselves, for all the points of that lab (default false)."
+  "Teams may open a lab's solution themselves, and then earn no more points on it (default false)."
   solutionsOnDemand: Boolean!
   labs: [ControlLab!]!
   teams: [ControlTeam!]!
@@ -331,7 +331,7 @@ type Mutation {
   takeHint(labSlug: String!, stageKey: String!): HintPayload!
   "The hint of one task. Costs hintCost points once."
   takeTaskHint(taskId: ID!): HintPayload!
-  "The team sees the solution and gets 0 points for the lab, for good. Errors: solutions_off, event_not_running, unknown_lab, no_solution."
+  "The team sees the solution and earns no more points on the lab, for good. Errors: solutions_off, event_not_running, unknown_lab, no_solution."
   openSolution(labSlug: String!): BasicPayload!
 
   startInstance(labSlug: String!): InstancePayload!

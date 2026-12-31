@@ -349,7 +349,10 @@ class TaskType(graphene.ObjectType):
 
     @staticmethod
     def resolve_hint_cost(root: Task, info) -> int:
-        return scoring.hint_cost(root.kind)
+        c = ctx(info)
+        # Once the team opened the solution, a hint it has not taken costs nothing.
+        free = c.worthless(root) and root.id not in c.hint_task_ids
+        return 0 if free else scoring.hint_cost(root.kind)
 
     @staticmethod
     def resolve_id(root: Task, info) -> str:
@@ -372,8 +375,8 @@ class TaskType(graphene.ObjectType):
 
     @staticmethod
     def resolve_points(root: Task, info) -> int:
-        score = ctx(info).scores.get(root.stage_id)
-        return scoring.task_points(root.kind, score)
+        c = ctx(info)
+        return 0 if c.worthless(root) else scoring.task_points(root.kind, c.scores.get(root.stage_id))
 
     @staticmethod
     def resolve_done(root: Task, info) -> bool:
@@ -581,10 +584,11 @@ class LabType(graphene.ObjectType):
         description="The correct option of each fix question. Revealed with the solution; null until then.",
     )
     can_open_solution = graphene.Boolean(
-        required=True, description="The viewer's team may open the solution now, for all its points on this lab."
+        required=True,
+        description="The viewer's team may open the solution now, and then earns no more points on this lab.",
     )
     solution_opened = graphene.Boolean(
-        required=True, description="The viewer's team opened the solution: the lab is worth 0 points to it."
+        required=True, description="The viewer's team opened the solution: it earns no more points on this lab."
     )
     team_points = graphene.Int(required=True, description="Points the viewer's team currently holds on this lab.")
     total_points = graphene.Int(
@@ -695,7 +699,7 @@ class LabType(graphene.ObjectType):
 
     @staticmethod
     def resolve_solution_opened(root: Lab, info) -> bool:
-        return root.id in ctx(info).opened_lab_ids
+        return root.id in ctx(info).opened_labs
 
     @staticmethod
     def resolve_team_points(root: Lab, info) -> int:
@@ -943,7 +947,7 @@ class ControlType(graphene.ObjectType):
     default_lifetime_minutes = graphene.Int(required=True)
     max_instances = graphene.Int(required=True, description="Instances one team may run at once.")
     solutions_on_demand = graphene.Boolean(
-        required=True, description="Teams may open a lab's solution themselves, for all the points of that lab."
+        required=True, description="Teams may open a lab's solution themselves, and then earn no more points on it."
     )
     freeze_percent = graphene.Int(
         description="The leaderboard freezes once this share of the session time is used; null: never."

@@ -316,7 +316,7 @@ class TakeHint(CtfMutation):
 
 
 class OpenSolution(CtfMutation):
-    """Open a lab's solution for the team: the lab is worth 0 points to it from then on."""
+    """Open a lab's solution for the team, which then earns no more points on it."""
 
     permission = TEAM
 
@@ -461,7 +461,7 @@ class SetSolutionRevealed(CtfMutation):
 
 
 class SetSolutionsOnDemand(CtfMutation):
-    """Let teams open a lab's solution themselves, for all the points of that lab."""
+    """Let teams open a lab's solution themselves, and then earn no more points on it."""
 
     permission = STAFF
 

@@ -24,12 +24,12 @@ afterEach(() => {
 })
 
 describe('OpenSolution', () => {
-  it('warns that the lab goes to 0 points, and opens only after the confirmation', async () => {
+  it('warns that no more points can be earned, and opens only after the confirmation', async () => {
     const { wrapper, openSolution, opened } = setup(60)
     await wrapper.get('[data-test="open-solution-button"]').trigger('click')
     await flush()
-    expect(dialog()?.textContent).toContain('Your whole team gets 0 points for this lab.')
-    expect(dialog()?.textContent).toContain('You lose the 60 points you have on it.')
+    expect(dialog()?.textContent).toContain("Your team can't earn any more points on this lab.")
+    expect(dialog()?.textContent).toContain('You keep the 60 points you already have.')
     expect(dialog()?.textContent).toContain('This cannot be undone.')
     await click('[data-test="confirm-cancel"]')
     expect(openSolution).not.toHaveBeenCalled()
@@ -42,7 +42,7 @@ describe('OpenSolution', () => {
     wrapper.unmount()
   })
 
-  it('does not talk about lost points when there are none, and shows a refusal', async () => {
+  it('does not mention points to keep when there are none, and shows a refusal', async () => {
     const { wrapper, opened } = setup(0, {
       ok: false,
       error: 'solutions_off',
@@ -50,7 +50,7 @@ describe('OpenSolution', () => {
     })
     await wrapper.get('[data-test="open-solution-button"]').trigger('click')
     await flush()
-    expect(dialog()?.textContent).not.toContain('You lose')
+    expect(dialog()?.textContent).not.toContain('You keep')
     await click('[data-test="confirm-ok"]')
     expect(opened).not.toHaveBeenCalled()
     expect(wrapper.get('[data-test="open-solution-error"]').text()).toContain('not allowed')

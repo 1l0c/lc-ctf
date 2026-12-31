@@ -6,8 +6,8 @@
   (20, 60, 100 or 140). The flag is worth what is left, so it is the largest part. Values are fixed:
   they do not change as more teams solve a stage.
 - A hint costs 5 on a question (half its value) and 10 on a flag.
-- A team that opens a lab's solution itself gets 0 points for that lab: its answers, solves and
-  hints there no longer count, before or after.
+- A team that opens a lab's solution itself keeps the points it has there and can earn no more: what
+  it answers afterwards is worth 0 points and is not a solve, and later hints cost nothing.
 - Ties: earliest last flag capture, then fewer hints.
 - Near the end of a timed session the public leaderboard freezes: it, and the lists of teams that
   solved a lab, show nothing recorded after that moment. Teams still see their own points.
@@ -180,21 +180,19 @@ def _cutoff(event: Event) -> datetime | None:
     return event.ended_at if event.state == Event.State.ENDED else None
 
 
-def _without_opened(rows: QuerySet, lab_field: str, opened: QuerySet) -> QuerySet:
-    """Drop what teams did on labs whose solution they opened; ``lab_field`` leads from a row to its lab."""
-    return rows.filter(~Exists(opened.filter(team_id=OuterRef("team_id"), lab_id=OuterRef(lab_field))))
-
-
-def _opened(cutoff: datetime | None) -> QuerySet:
-    opened = SolutionOpened.objects.all()
-    return opened if cutoff is None else opened.filter(created_at__lte=cutoff)
+def _earning(rows: QuerySet, lab_field: str) -> QuerySet:
+    """Drop what a team did on a lab after it opened the solution; ``lab_field`` leads from a row to its lab."""
+    opened = SolutionOpened.objects.filter(
+        team_id=OuterRef("team_id"), lab_id=OuterRef(lab_field), created_at__lte=OuterRef("created_at")
+    )
+    return rows.filter(~Exists(opened))
 
 
 def _live_stage_scores(event: Event, cutoff: datetime | None) -> dict[int, StageScore]:
     completions = Completion.objects.filter(task__kind=Task.Kind.FLAG)
     if cutoff is not None:
         completions = completions.filter(created_at__lte=cutoff)
-    completions = _without_opened(completions, "task__stage__lab_id", _opened(cutoff))
+    completions = _earning(completions, "task__stage__lab_id")
     solves = dict(completions.values_list("task__stage_id").annotate(n=Count("id")).values_list("task__stage_id", "n"))
     fixes = stage_fix_points()
     return {
@@ -213,20 +211,18 @@ def stage_solvers(event: Event | None = None, viewer_team_id: int | None = None)
 
     Nothing after the end of the session is counted. While the leaderboard is frozen, nothing
     after the freeze is either, except what the viewer's own team (``viewer_team_id``) did.
-    A team that opened the lab's solution is not a solver.
+    What a team did after it opened the lab's solution is not counted.
     """
     event = event or event_service.get_event()
     task_counts = dict(Task.objects.values_list("stage_id").annotate(n=Count("id")).values_list("stage_id", "n"))
     chained = set(Stage.objects.filter(lab__format=Lab.Format.CHAINED).values_list("id", flat=True))
     completions = Completion.objects.all()
     cutoff = _cutoff(event)
-    opened = _opened(cutoff)
     if cutoff is not None:
         completions = completions.filter(created_at__lte=cutoff)
     elif event.leaderboard_frozen_at is not None:
-        seen = Q(created_at__lte=event.leaderboard_frozen_at) | Q(team_id=viewer_team_id)
-        completions, opened = completions.filter(seen), opened.filter(seen)
-    completions = _without_opened(completions, "task__stage__lab_id", opened)
+        completions = completions.filter(Q(created_at__lte=event.leaderboard_frozen_at) | Q(team_id=viewer_team_id))
+    completions = _earning(completions, "task__stage__lab_id")
     # (stage, team) -> [tasks done, time of the last one, team name]
     progress: dict[tuple[int, int], list] = {}
     solvers: dict[int, list[Solver]] = defaultdict(list)
@@ -294,8 +290,8 @@ def _team_rows(event: Event, cutoff: datetime | None, scores: dict[int, StageSco
     if cutoff is not None:
         completions = completions.filter(created_at__lte=cutoff)
         hints = hints.filter(created_at__lte=cutoff)
-    completions = _without_opened(completions, "task__stage__lab_id", _opened(cutoff))
-    hints = _without_opened(hints, "stage__lab_id", _opened(cutoff))
+    completions = _earning(completions, "task__stage__lab_id")
+    hints = _earning(hints, "stage__lab_id")
     stats: dict[int, dict] = defaultdict(lambda: {"score": 0, "flags": 0, "fixes": 0, "hints": 0, "last": None})
     for completion in completions:
         item = stats[completion.team_id]
@@ -447,8 +443,8 @@ def team_rank(team_id: int, event: Event | None = None) -> int | None:
 def lab_progress(team_id: int | None, lab: Lab, event: Event | None = None) -> LabProgress:
     """Return the points a team holds on a lab and how many of its tasks it has done.
 
-    Points include flag values, question and fix points, minus hints taken on the lab; 0 once the
-    team has opened the lab's solution.
+    Points include flag values, question and fix points, minus hints taken on the lab. Nothing
+    counts from the moment the team opened the lab's solution.
     """
     return labs_progress(team_id, [lab.id], event)[lab.id]
 
@@ -458,11 +454,11 @@ def labs_progress(
     lab_ids: list[int],
     event: Event | None = None,
     scores: dict[int, StageScore] | None = None,
-    opened: set[int] | None = None,
+    opened: dict[int, datetime] | None = None,
 ) -> dict[int, LabProgress]:
     """``lab_progress`` for many labs with a fixed number of queries: ``{lab_id: LabProgress}``.
 
-    ``scores`` and ``opened`` (labs whose solution the team opened) are read here when not given.
+    ``scores`` and ``opened`` (when the team opened the solution, by lab) are read here when not given.
     """
     lab_ids = list(lab_ids)
     tasks = list(Task.objects.filter(stage__lab_id__in=lab_ids).values_list("id", "kind", "stage_id", "stage__lab_id"))
@@ -473,19 +469,25 @@ def labs_progress(
         return {lab_id: LabProgress(points=0, tasks_done=0, tasks_total=totals[lab_id]) for lab_id in lab_ids}
     event = event or event_service.get_event()
     cutoff = _cutoff(event)
+    if opened is None:
+        opened = dict(SolutionOpened.objects.filter(team_id=team_id).values_list("lab_id", "created_at"))
     rows = list(
-        Completion.objects.filter(team_id=team_id, task__stage__lab_id__in=lab_ids).values_list("task_id", "created_at")
+        Completion.objects.filter(team_id=team_id, task__stage__lab_id__in=lab_ids).values_list(
+            "task_id", "task__stage__lab_id", "created_at"
+        )
     )
-    done = {task_id for task_id, _ in rows}
-    counted = {task_id for task_id, created_at in rows if cutoff is None or created_at <= cutoff}
-    hints = HintTaken.objects.filter(team_id=team_id, stage__lab_id__in=lab_ids)
+    done = {task_id for task_id, _, _ in rows}
+    counted = {
+        task_id
+        for task_id, lab_id, created_at in rows
+        if (cutoff is None or created_at <= cutoff) and (lab_id not in opened or created_at < opened[lab_id])
+    }
+    hints = _earning(HintTaken.objects.filter(team_id=team_id, stage__lab_id__in=lab_ids), "stage__lab_id")
     if cutoff is not None:
         hints = hints.filter(created_at__lte=cutoff)
     hint_costs: dict[int, int] = defaultdict(int)
     for lab_id, kind, n in hints.values_list("stage__lab_id", "task__kind").annotate(n=Count("id")):
         hint_costs[lab_id] += hint_cost(kind) * n
-    if opened is None:
-        opened = set(SolutionOpened.objects.filter(team_id=team_id).values_list("lab_id", flat=True))
     scores = scores if scores is not None else stage_scores(event)
     wrong_counts: dict[int, int] = defaultdict(int)
     fix_answered: set[int] = set()
@@ -509,7 +511,7 @@ def labs_progress(
             points[lab_id] += task_points(kind, scores.get(stage_id))
     return {
         lab_id: LabProgress(
-            points=0 if lab_id in opened else points[lab_id] - hint_costs.get(lab_id, 0),
+            points=points[lab_id] - hint_costs.get(lab_id, 0),
             tasks_done=done_count[lab_id],
             tasks_total=totals[lab_id],
             tasks_closed=closed_count[lab_id],

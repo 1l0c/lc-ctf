@@ -68,9 +68,9 @@ interface MockState {
   flagAt: Record<string, number>
   labEnabled: Record<string, boolean>
   solutionRevealed: Record<string, boolean>
-  /** Teams may open solutions themselves, and the labs whose solution the viewer's team opened. */
+  /** Teams may open solutions themselves; per lab the viewer's team opened, what it had solved. */
   solutionsOnDemand?: boolean
-  solutionOpened?: Record<string, true>
+  solutionOpened?: Record<string, string[]>
   defaultLifetimeMinutes: number
   /** Instances one team may run at once (facilitator setting). */
   maxInstances?: number
@@ -190,13 +190,20 @@ const remainingEventSeconds = () => {
   return Math.max(0, Math.round((state.event.endsAt - Date.now()) / 1000))
 }
 
+/** The team solved this task, and before it opened the lab's solution (when it did). */
+const earned = (lab: MockLab, taskId: string) =>
+  !!state.done[taskId] &&
+  (!isSolutionOpened(lab.slug) || !!state.solutionOpened![lab.slug]!.includes(taskId))
+/** Points shown on a task: none when the solution was opened before it was solved. */
+const shownPoints = (lab: MockLab, taskId: string, points: number) =>
+  isSolutionOpened(lab.slug) && !earned(lab, taskId) ? 0 : points
+
 /** Like the backend: a solve means every task of the stage is done, not the flag alone. */
 function stageFinished(lab: MockLab, stage: MockStage): boolean {
   return (
-    !isSolutionOpened(lab.slug) &&
-    !!state.done[flagId(lab, stage)] &&
-    stage.questions.every((_, i) => state.done[questionId(lab, stage, i)]) &&
-    stage.fixes.every((_, i) => state.done[fixId(lab, stage, i)])
+    earned(lab, flagId(lab, stage)) &&
+    stage.questions.every((_, i) => earned(lab, questionId(lab, stage, i))) &&
+    stage.fixes.every((_, i) => earned(lab, fixId(lab, stage, i)))
   )
 }
 
@@ -238,15 +245,14 @@ function stageValue(lab: MockLab, stage: MockStage): number {
 }
 
 function labPoints(lab: MockLab): number {
-  if (isSolutionOpened(lab.slug)) return 0
   let points = 0
   for (const stage of lab.stages) {
     stage.questions.forEach((_, i) => {
-      if (state.done[questionId(lab, stage, i)]) points += 10
+      if (earned(lab, questionId(lab, stage, i))) points += 10
     })
-    if (state.done[flagId(lab, stage)]) points += stageValue(lab, stage)
+    if (earned(lab, flagId(lab, stage))) points += stageValue(lab, stage)
     stage.fixes.forEach((_, i) => {
-      if (state.done[fixId(lab, stage, i)]) points += fixPoints(lab)
+      if (earned(lab, fixId(lab, stage, i))) points += fixPoints(lab)
     })
     if (state.hints[`${lab.slug}:${stage.key}`]) points -= 10
   }
@@ -284,16 +290,15 @@ function ownRow(): Row | null {
   let hints = 0
   let lastFlagAt: number | null = null
   for (const lab of MOCK_LABS) {
-    if (isSolutionOpened(lab.slug)) continue
     for (const stage of lab.stages) {
       const id = flagId(lab, stage)
-      if (state.done[id]) {
+      if (earned(lab, id)) {
         flags++
         const at = state.flagAt[id] ?? state.seededAt
         lastFlagAt = Math.max(lastFlagAt ?? 0, at)
       }
       stage.fixes.forEach((_, i) => {
-        if (state.done[fixId(lab, stage, i)]) fixes++
+        if (earned(lab, fixId(lab, stage, i))) fixes++
       })
       if (state.hints[`${lab.slug}:${stage.key}`]) hints++
     }
@@ -478,7 +483,7 @@ function buildLab(lab: MockLab) {
           'QUESTION',
           q.prompt,
           q.formatHint,
-          10,
+          shownPoints(lab, id, 10),
           q.hint ?? '',
           q.answers[0] ? maskAnswer(q.answers[0]) : null,
         ),
@@ -490,7 +495,7 @@ function buildLab(lab: MockLab) {
         'FLAG',
         'Submit the flag from your instance.',
         'FLAG{…} or just the part inside the braces',
-        stageValue(lab, stage),
+        shownPoints(lab, flagId(lab, stage), stageValue(lab, stage)),
         stage.hint,
         `FLAG{${'*'.repeat(32)}}`,
       ),
@@ -511,7 +516,7 @@ function buildLab(lab: MockLab) {
         kind: 'FIX',
         prompt: fix.prompt,
         formatHint: null,
-        points: fixPoints(lab),
+        points: shownPoints(lab, id, fixPoints(lab)),
         done: !!state.done[id],
         locked: !captured,
         options: captured ? rotate(options, (teamId + i) % 4) : null,
@@ -1167,7 +1172,7 @@ function eventAction(action: string, durationMinutes: unknown, startAt?: unknown
   return { ...ok(), event: eventObject() }
 }
 
-/** Like the backend: the team sees the solution and gets 0 points for the lab. */
+/** Like the backend: the team sees the solution and earns no more points on the lab. */
 function openSolution(slug: string) {
   if (!state.team) return fail('no_team', 'Join a team first.')
   if (!knownLab(slug) || !isLabEnabled(slug)) return fail('unknown_lab', 'No such lab.')
@@ -1176,7 +1181,7 @@ function openSolution(slug: string) {
     return fail('event_not_running', 'The session is not running.')
   if (!state.solutionsOnDemand)
     return fail('solutions_off', 'The facilitator has not allowed teams to open solutions.')
-  state.solutionOpened = { ...state.solutionOpened, [slug]: true }
+  state.solutionOpened = { ...state.solutionOpened, [slug]: Object.keys(state.done) }
   save()
   return ok()
 }

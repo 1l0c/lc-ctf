@@ -70,7 +70,7 @@ class Mutation(graphene.ObjectType):
     take_hint = m.TakeHint.Field(required=True)
     take_task_hint = m.TakeTaskHint.Field(required=True)
     open_solution = m.OpenSolution.Field(
-        required=True, description="The team sees the solution and gets 0 points for the lab. Cannot be undone."
+        required=True, description="The team sees the solution and earns no more points on the lab. Cannot be undone."
     )
 
     start_instance = m.StartInstance.Field(required=True)

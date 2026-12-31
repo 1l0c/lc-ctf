@@ -100,7 +100,7 @@ class HintTakenAdmin(admin.ModelAdmin):
 
 @admin.register(SolutionOpened)
 class SolutionOpenedAdmin(admin.ModelAdmin):
-    """Solutions that teams opened themselves; deleting a row gives the team its points back."""
+    """Solutions that teams opened themselves; deleting a row makes its later answers count."""
 
     list_display = ("team", "lab", "created_at")
     list_filter = ("lab",)
