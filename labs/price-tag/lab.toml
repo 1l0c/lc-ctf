@@ -1,0 +1,197 @@
+slug = "price-tag"
+number = 1
+title = "Price tag"
+category = "Design and error handling"
+tag = "Trusting client input"
+difficulty = "easy"
+format = "guided"
+session1 = true
+lifetime_minutes = 15
+description = """
+The company rewards shop lets employees spend the points they earn on stickers, coffee and
+lunches. You have a few points in your wallet.
+
+One item in the catalogue is the flag. It is far too expensive for you. Buy it anyway: the
+flag appears on the order confirmation.
+"""
+source = [
+  "shop/views.py",
+  "shop/forms.py",
+  "shop/models.py",
+  "shop/urls.py",
+  "shop/templates/shop/product.html",
+]
+solution = """
+**Where the input enters.** The product page renders `BuyForm`, which has two fields: the
+visible `quantity` and a hidden `price` filled with `product.price`. Both are posted to
+`/products/<slug>/buy/`, handled by the `buy` view.
+
+**What is trusted.** `buy` validates `quantity` (1 to 10) but computes the total from
+`form.cleaned_data["price"]`, the value the browser sent. The real price, `product.price`,
+is loaded from the database a few lines earlier and never used. A hidden field is only hidden
+from the page, not from the person sending the request.
+
+**Exploit.**
+
+1. Open *The flag* product page.
+2. In the developer tools, edit the hidden input `<input type="hidden" name="price"
+   value="1000000">` and set the value to `0` (or edit and resend the POST request in the
+   Network tab).
+3. Click *Buy now*. The total is `0 * 1 = 0`, which is not more than your 120 points, so the
+   order is created and the confirmation shows the flag as your reward.
+
+A negative price also works and even increases your balance.
+
+**Fix.** Never take a price, total, role or any other value the server already knows from the
+client. Look it up on the server: `total = product.price * quantity`, and remove the `price`
+field from the form so nobody is tempted to use it again. Making the field read-only, adding
+JavaScript checks or rejecting zero totals only change what an honest browser sends.
+"""
+takeaway = """
+- Never trust a value the browser sends, even from a hidden field: look prices, discounts and totals up on the server.
+- Send identifiers from the client (which product, how many), not facts the server already knows (what it costs).
+- Test the endpoint with a tampered request, not only through the form.
+"""
+
+[[stages]]
+key = "main"
+title = "Buy the flag"
+hint = "The Buy now form posts more than the quantity. Look at every field it sends, and at which of them the server checks."
+
+  [[stages.questions]]
+  prompt = "Which view function handles the Buy now form?"
+  answer_type = "identifier"
+  answers = ["buy"]
+  format_hint = "A Python function name"
+  hint = "shop/urls.py maps the form's address to a view."
+
+  [[stages.questions]]
+  prompt = "Which submitted field does that view use as the unit price?"
+  answer_type = "identifier"
+  answers = ["price"]
+  format_hint = "A form field name"
+  hint = "Read what that view takes from request.POST."
+
+  [[stages.questions]]
+  prompt = "How many points are in your wallet when the lab starts?"
+  answer_type = "number"
+  answers = ["120"]
+  format_hint = "A number"
+  hint = "The running lab shows your wallet on the shop pages."
+
+  [[stages.fixes]]
+  prompt = "Which change fixes the vulnerability?"
+  explanation = """
+The server already knows the price: it loads `product` from the database in the same view.
+The fix is to compute the total from `product.price` and stop accepting a price from the
+client at all. Every other option changes only what a normal browser sends or rejects one
+bad value, while a request edited by hand can still choose its own price.
+"""
+
+    [[stages.fixes.options]]
+    correct = true
+    why = "The total now comes from the database row. Whatever the request contains, the buyer pays the listed price, and the unused price field is gone from the form and the page."
+    diff = '''
+--- a/shop/forms.py
++++ b/shop/forms.py
+@@ -3,4 +3,3 @@
+
+ class BuyForm(forms.Form):
+     quantity = forms.IntegerField(min_value=1, max_value=10)
+-    price = forms.IntegerField(widget=forms.HiddenInput)
+--- a/shop/views.py
++++ b/shop/views.py
+@@ -16,7 +16,7 @@
+
+ def product_detail(request, slug):
+     product = get_object_or_404(Product, slug=slug)
+-    form = BuyForm(initial={"quantity": 1, "price": product.price})
++    form = BuyForm(initial={"quantity": 1})
+     return render(request, "shop/product.html", {
+         "product": product,
+         "form": form,
+@@ -33,7 +33,7 @@
+         return redirect("shop:product", slug=product.slug)
+
+     quantity = form.cleaned_data["quantity"]
+-    total = form.cleaned_data["price"] * quantity
++    total = product.price * quantity
+
+     with transaction.atomic():
+         wallet = Wallet.objects.select_for_update().get()
+--- a/shop/templates/shop/product.html
++++ b/shop/templates/shop/product.html
+@@ -10,7 +10,6 @@
+
+     <form method="post" action="{% url 'shop:buy' product.slug %}">
+       {% csrf_token %}
+-      {{ form.price }}
+       <label for="{{ form.quantity.id_for_label }}">Quantity</label>
+       {{ form.quantity }}
+       <div class="actions">
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "A read-only input stops the user typing in the box, not someone editing the HTML or sending their own request. The view still multiplies by the submitted price."
+    diff = '''
+--- a/shop/forms.py
++++ b/shop/forms.py
+@@ -3,4 +3,4 @@
+
+ class BuyForm(forms.Form):
+     quantity = forms.IntegerField(min_value=1, max_value=10)
+-    price = forms.IntegerField(widget=forms.HiddenInput)
++    price = forms.IntegerField(widget=forms.NumberInput(attrs={"readonly": True}))
+--- a/shop/templates/shop/product.html
++++ b/shop/templates/shop/product.html
+@@ -10,7 +10,8 @@
+
+     <form method="post" action="{% url 'shop:buy' product.slug %}">
+       {% csrf_token %}
++      <label for="{{ form.price.id_for_label }}">Unit price</label>
+       {{ form.price }}
+       <label for="{{ form.quantity.id_for_label }}">Quantity</label>
+       {{ form.quantity }}
+       <div class="actions">
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "This blocks a zero or negative total, but the price is still chosen by the client: posting a price of 1 buys the flag for 1 point."
+    diff = '''
+--- a/shop/views.py
++++ b/shop/views.py
+@@ -34,6 +34,9 @@
+
+     quantity = form.cleaned_data["quantity"]
+     total = form.cleaned_data["price"] * quantity
++    if total <= 0:
++        messages.error(request, "Invalid order total.")
++        return redirect("shop:product", slug=product.slug)
+
+     with transaction.atomic():
+         wallet = Wallet.objects.select_for_update().get()
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "JavaScript runs in the attacker's browser. They can turn it off, edit it, or skip the page and send the POST request directly; the server still trusts the price."
+    diff = '''
+--- a/shop/templates/shop/product.html
++++ b/shop/templates/shop/product.html
+@@ -18,5 +18,13 @@
+         <a href="{% url 'shop:index' %}">Back to the shop</a>
+       </div>
+     </form>
++    <script>
++      document.querySelector("form").addEventListener("submit", function (event) {
++        if (this.elements.price.value !== "{{ product.price }}") {
++          event.preventDefault();
++          alert("The price of this item has changed. Please reload the page.");
++        }
++      });
++    </script>
+   </div>
+ {% endblock %}
+'''

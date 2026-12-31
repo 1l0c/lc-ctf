@@ -1,0 +1,185 @@
+slug = "profile"
+number = 15
+title = "Profile"
+category = "Client-side"
+tag = "Unprotected state change"
+difficulty = "medium"
+format = "guided"
+session1 = false
+lifetime_minutes = 15
+description = """
+The team hub lets anyone register an account and share interesting links with the
+administrator, who opens each one in their browser to review it. Administrators have a staff
+dashboard with a shared access token printed on it.
+
+Your account is an ordinary member. Become an administrator and read the token on the staff
+dashboard.
+"""
+source = [
+  "accounts/views.py",
+  "accounts/urls.py",
+  "accounts/models.py",
+  "accounts/templates/accounts/dashboard.html",
+  "accounts/templates/accounts/share.html",
+  "config/settings.py",
+]
+solution = """
+**Where the input enters.** The staff dashboard (`/dashboard/`) lists every member with a
+*Promote* link. Each link is `GET /promote/?user=<name>`, handled by the `promote` view. The
+view checks that the *caller* is staff, reads the target account from the `user` query
+parameter, and flips that account to staff. It changes state on a plain `GET` and carries no
+CSRF token.
+
+**What is trusted.** The only guard is that the request arrives with an administrator's
+session cookie. The administrator reviews every link members send through *Share a link*, and
+their session cookie is `SameSite=Lax`, so a top-level navigation to a link they are given
+carries it. Anyone who can get the administrator to open a URL of their choice can make the
+administrator's browser perform the promotion.
+
+**Exploit.**
+
+1. Register your own account (for example `player`).
+2. Open *Share a link* and send the administrator `/promote/?user=player`.
+3. The administrator's browser opens the link with their session cookie and your account
+   becomes an administrator.
+4. Reload `/dashboard/`. You are now staff and the access token (the flag) is shown.
+
+**Fix.** A request that changes state must not be a `GET`, and must be protected against
+cross-site requests. Make `promote` a `POST` guarded by Django's CSRF middleware (a form with
+`{% csrf_token %}` on the dashboard), so a link the administrator is lured into opening can no
+longer trigger it. Switching the cookie to `SameSite=Strict`, checking only that the target
+account exists, or asking for confirmation in the browser all leave the `GET` in place, and a
+link the administrator opens still runs it.
+"""
+takeaway = """
+- A GET request must never change state: links, images and redirects can make a victim's browser send it.
+- Keep the CSRF middleware on and send state changes as POST with the token.
+- Set `SameSite` on session cookies as a second layer, not the only one.
+"""
+
+[[stages]]
+key = "main"
+title = "Read the staff token"
+hint = "You cannot reach the staff dashboard yourself. Think about what the administrator does with a link you send through Share a link, and look at the Promote links on the dashboard."
+
+  [[stages.questions]]
+  prompt = "Which view function grants an account administrator access?"
+  answer_type = "identifier"
+  answers = ["promote"]
+  format_hint = "A Python function name"
+  hint = "accounts/urls.py maps each address to a view in accounts/views.py."
+
+  [[stages.questions]]
+  prompt = "Which HTTP method does that view act on?"
+  answer_type = "text"
+  answers = ["GET"]
+  format_hint = "An HTTP method"
+  hint = "Look at which part of the request the view reads the target account from."
+
+  [[stages.questions]]
+  prompt = "What HTTP status does GET /dashboard/ return while you are signed in as an ordinary member?"
+  answer_type = "number"
+  answers = ["403"]
+  format_hint = "A 3-digit status code"
+  hint = "Sign in with your own account and open the dashboard address."
+
+  [[stages.fixes]]
+  prompt = "Which change fixes the vulnerability?"
+  explanation = """
+`promote` changes state on a `GET` whose only guard is the administrator's session cookie, so
+any link the administrator is led to open triggers it. The fix is to make the action a `POST`
+protected by Django's CSRF middleware and submit it from a form carrying `{% csrf_token %}`;
+a link can no longer carry a valid token. The other options keep the state-changing `GET`:
+`SameSite=Strict` still sends the cookie on the top-level navigation the administrator makes
+to the link, checking that the account exists changes nothing for a real account, and a
+browser confirmation is skipped entirely when the request is made directly.
+"""
+
+    [[stages.fixes.options]]
+    correct = true
+    why = "The promotion now happens only on a POST that Django's CSRF middleware checks, and the dashboard submits it from a form with a CSRF token. A link the administrator opens is a GET with no token, so it is rejected, while an administrator using the dashboard still works."
+    diff = '''
+--- a/accounts/views.py
++++ b/accounts/views.py
+@@ -111,11 +111,12 @@
+     return render(request, "accounts/dashboard.html", {"flag": secret.flag, "members": members})
+ 
+ 
++@require_POST
+ @login_required
+ def promote(request):
+     if not request.user.is_staff:
+         return HttpResponseForbidden("Administrators only.")
+-    username = request.GET.get("user", "")
++    username = request.POST.get("user", "")
+     User.objects.filter(username=username).update(is_staff=True)
+     messages.success(request, f"{username} is now an administrator.")
+     return redirect("accounts:dashboard")
+--- a/accounts/templates/accounts/dashboard.html
++++ b/accounts/templates/accounts/dashboard.html
+@@ -21,7 +21,10 @@
+           <td>{% if member.is_staff %}<span class="tag">admin</span>{% else %}member{% endif %}</td>
+           <td>
+             {% if not member.is_staff %}
+-              <a href="{% url 'accounts:promote' %}?user={{ member.username }}">Promote</a>
++              <form method="post" action="{% url 'accounts:promote' %}">{% csrf_token %}
++                <input type="hidden" name="user" value="{{ member.username }}">
++                <button class="link" type="submit">Promote</button>
++              </form>
+             {% endif %}
+           </td>
+         </tr>
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "SameSite=Strict only withholds the cookie on cross-site requests. The administrator reaches the shared link by a top-level navigation, which still sends the cookie, and the action is still a state-changing GET, so the promotion still happens."
+    diff = '''
+--- a/config/settings.py
++++ b/config/settings.py
+@@ -66,6 +66,6 @@
+ SESSION_COOKIE_NAME = "profile_session"
+ CSRF_COOKIE_NAME = "profile_csrf"
+ SESSION_COOKIE_HTTPONLY = True
+-SESSION_COOKIE_SAMESITE = "Lax"
+-CSRF_COOKIE_SAMESITE = "Lax"
++SESSION_COOKIE_SAMESITE = "Strict"
++CSRF_COOKIE_SAMESITE = "Strict"
+ MESSAGE_STORAGE = "django.contrib.messages.storage.session.SessionStorage"
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "Rejecting an unknown account changes nothing: the attacker promotes their own account, which exists. The action is still a GET triggered by the administrator opening a link."
+    diff = '''
+--- a/accounts/views.py
++++ b/accounts/views.py
+@@ -116,6 +116,9 @@
+     if not request.user.is_staff:
+         return HttpResponseForbidden("Administrators only.")
+     username = request.GET.get("user", "")
++    if not User.objects.filter(username=username).exists():
++        messages.error(request, "No such user.")
++        return redirect("accounts:dashboard")
+     User.objects.filter(username=username).update(is_staff=True)
+     messages.success(request, f"{username} is now an administrator.")
+     return redirect("accounts:dashboard")
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "The confirmation runs only if someone clicks the link on the dashboard. The administrator's browser is sent straight to /promote/?user=..., so the page with the script never loads and the promotion still happens."
+    diff = '''
+--- a/accounts/templates/accounts/dashboard.html
++++ b/accounts/templates/accounts/dashboard.html
+@@ -21,7 +21,8 @@
+           <td>{% if member.is_staff %}<span class="tag">admin</span>{% else %}member{% endif %}</td>
+           <td>
+             {% if not member.is_staff %}
+-              <a href="{% url 'accounts:promote' %}?user={{ member.username }}">Promote</a>
++              <a href="{% url 'accounts:promote' %}?user={{ member.username }}"
++                 onclick="return confirm('Promote {{ member.username }} to administrator?');">Promote</a>
+             {% endif %}
+           </td>
+         </tr>
+'''

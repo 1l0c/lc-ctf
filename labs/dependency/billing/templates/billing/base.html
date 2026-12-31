@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Billing portal{% endblock %}</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%23047857'/><path d='M10 7.5h12v17l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5z' fill='%23fff'/><path d='M13 12.5h6M13 16.5h6' stroke='%23047857' stroke-width='1.8' stroke-linecap='round'/></svg>">
+  {% include "billing/_theme.html" %}
+</head>
+<body>
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="logo" viewBox="0 0 32 32">
+      <rect width="32" height="32" rx="9" fill="#047857"/>
+      <path d="M10 7.5h12v17l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5z" fill="#fff"/>
+      <path d="M13 12.5h6M13 16.5h3.5" fill="none" stroke="#047857" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="19.2" cy="16.5" r="1" fill="#10b981"/>
+    </symbol>
+    <symbol id="i-dashboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+      <rect x="3.5" y="3.5" width="7" height="9" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="5" rx="1.8"/>
+      <rect x="13.5" y="11.5" width="7" height="9" rx="1.8"/><rect x="3.5" y="15.5" width="7" height="5" rx="1.8"/>
+    </symbol>
+  </svg>
+  <header>
+    <div class="bar">
+      <a class="brand" href="{% url 'billing:index' %}"><svg aria-hidden="true"><use href="#logo"/></svg>Billing portal</a>
+      {% if username %}
+        <nav><a href="{% url 'billing:dashboard' %}" aria-current="page"><svg aria-hidden="true"><use href="#i-dashboard"/></svg>Dashboard</a></nav>
+      {% endif %}
+      <div class="account">{% if username %}<span class="avatar" aria-hidden="true">{{ username|first|upper }}</span>{% endif %}{% block who %}{% endblock %}</div>
+    </div>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

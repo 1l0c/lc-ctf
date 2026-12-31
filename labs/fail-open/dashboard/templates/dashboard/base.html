@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Ops dashboard{% endblock %}</title>
+  {% include "dashboard/_theme.html" %}
+</head>
+<body>
+  {% include "dashboard/_icons.html" %}
+  <header>
+    <div class="bar">
+      <a class="brand" href="{% url 'dashboard:overview' %}"><span class="mark"><svg class="icon"><use href="#i-pulse"/></svg></span>Ops dashboard</a>
+      {% with page=request.resolver_match.url_name %}
+      <nav class="who">
+        <a href="{% url 'dashboard:overview' %}"{% if page == "overview" %} class="current" aria-current="page"{% endif %}><svg class="icon"><use href="#i-grid"/></svg>Overview</a>
+        <a href="{% url 'dashboard:manage' %}"{% if page == "manage" %} class="current" aria-current="page"{% endif %}><svg class="icon"><use href="#i-sliders"/></svg>Administration</a>
+      </nav>
+      {% endwith %}
+    </div>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

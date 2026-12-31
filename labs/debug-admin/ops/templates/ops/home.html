@@ -1,0 +1,35 @@
+{% extends "ops/base.html" %}
+
+{% block title %}Status · Operations tooling{% endblock %}
+
+{% block nav %}
+  <nav class="nav">
+    <a class="on" href="/" aria-current="page"><svg class="ico" aria-hidden="true"><use href="#i-pulse"/></svg>Status</a>
+  </nav>
+{% endblock %}
+
+{% block content %}
+  <section class="hero">
+    <span class="ok"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span>
+    <div class="hero-copy">
+      <h1>Service status</h1>
+      <p class="lead">Public status page for the platform. Everything is operating normally.</p>
+    </div>
+    {% include "ops/_pulse.html" %}
+  </section>
+
+  <div class="group">
+    <h2>Health</h2>
+    <dl class="tiles">
+      <div class="svc-api"><dt>API</dt><dd>operational</dd></div>
+      <div class="svc-web"><dt>Web</dt><dd>operational</dd></div>
+      <div class="svc-db"><dt>Database</dt><dd>operational</dd></div>
+    </dl>
+  </div>
+
+  <div class="group">
+    <h2>About</h2>
+    <p class="muted">This is the public face of the platform. Internal tooling is not linked here
+      and is reachable only by the operations team.</p>
+  </div>
+{% endblock %}

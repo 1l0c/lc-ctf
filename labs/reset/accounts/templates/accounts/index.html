@@ -1,0 +1,15 @@
+{% extends "accounts/base.html" %}
+
+{% block main_class %}wide{% endblock %}
+
+{% block content %}
+  <div class="card hero">
+    <div>
+      <h1>Welcome to the employee portal</h1>
+      <p class="muted">Payslips, leave requests and the staff directory live here. Sign-in is handled by the
+        company single sign-on; this portal only manages forgotten passwords.</p>
+      <div class="actions"><a class="button" href="{% url 'accounts:reset' %}">Forgot your password?</a></div>
+    </div>
+    {% include "accounts/_art.html" %}
+  </div>
+{% endblock %}

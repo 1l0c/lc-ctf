@@ -1,0 +1,230 @@
+slug = "link-preview"
+number = 3
+title = "Link preview"
+category = "Access control"
+tag = "SSRF"
+difficulty = "medium"
+format = "guided"
+session1 = true
+lifetime_minutes = 15
+description = """
+The intranet newsroom shows a preview card for every link people share: paste a link and the
+server fetches the page and shows its title and the first lines of text.
+
+Behind the newsroom, on a network you cannot reach from your browser, runs the IT department's
+inventory service. It keeps the API keys of the company's hardware suppliers. One of those keys
+is the flag. Read it.
+"""
+source = [
+  "newsroom/previews.py",
+  "newsroom/views.py",
+  "newsroom/forms.py",
+  "config/settings.py",
+  "newsroom/templates/newsroom/index.html",
+]
+solution = """
+**Where the input enters.** The *Share a link* page is the `index` view. It reads the `url` query
+parameter through `PreviewForm` and passes it to `fetch_preview` in `newsroom/previews.py`.
+
+**What is trusted.** `fetch_preview` checks only the scheme (`http` or `https`), then calls
+`urlopen` on whatever host and port the URL names. The request comes from the server, which sits
+on the internal network, so it can reach hosts your browser cannot. `config/settings.py` names one
+of them: `INVENTORY_API_URL = "http://inventory.internal:8080"`, which the equipment page uses.
+
+**Exploit (browser only).**
+
+1. Preview one of the sample blog links to see how a preview card looks: title, then the
+   first 300 characters of text.
+2. Preview `http://inventory.internal:8080/`. The card shows the service's index, a JSON
+   list of 4 endpoints, one of them `/api/admin/suppliers/`.
+3. Preview `http://inventory.internal:8080/api/admin/suppliers/`. The snippet shows the
+   suppliers and their API keys; the Northwind Hardware key is the flag.
+
+Opening `http://inventory.internal:8080/` directly in your browser does not work: the name does
+not resolve and the network is not reachable. Only the server can get there.
+
+**Fix.** Decide where the server may send requests, not where it may not: an allow-list of
+destination hosts, checked on the parsed URL, plus a check of the address the name resolves to,
+and no redirect following (otherwise an allowed site can redirect elsewhere). A deny-list of
+`localhost` misses every other internal name, checking only IP literals misses host names, and a
+check in JavaScript runs in the attacker's own browser.
+"""
+takeaway = """
+- A feature that fetches a URL for the user can reach everything the server can: treat it as a door into the internal network.
+- Allow-list the destinations, resolve the host and refuse private and loopback addresses, and do not follow redirects blindly.
+- Internal services need their own authentication; being "internal" is not a control.
+"""
+
+[[stages]]
+key = "main"
+title = "Read the supplier keys"
+hint = "The preview is fetched by the server, not by your browser. Look in the settings for a service the server can reach."
+
+  [[stages.questions]]
+  prompt = "Which query parameter of the preview page holds the link the server fetches?"
+  answer_type = "identifier"
+  answers = ["url"]
+  format_hint = "A parameter name"
+  hint = "Submit the preview form once and read the address bar."
+
+  [[stages.questions]]
+  prompt = "On which port does the internal inventory service listen?"
+  answer_type = "number"
+  answers = ["8080"]
+  format_hint = "A port number"
+  hint = "Read newsroom/previews.py and config/settings.py for the internal service's address."
+
+  [[stages.questions]]
+  prompt = "How many endpoints does the inventory service list on its index page?"
+  answer_type = "number"
+  answers = ["4"]
+  format_hint = "A number"
+  hint = "Look at what the internal service returns on its index page."
+
+  [[stages.fixes]]
+  prompt = "Which change fixes the vulnerability?"
+  explanation = """
+The server fetches any host and port a user names, and it sits on a network with internal
+services that trust anything reaching them. The fix is to decide which destinations previews may
+go to (an allow-list), check where the name actually resolves, and stop following redirects, so
+an allowed site cannot send the fetch somewhere else. Deny-lists miss the many other ways to name
+an internal host, and checks in the browser do not bind the server at all.
+"""
+
+    [[stages.fixes.options]]
+    correct = true
+    why = "Only allow-listed hosts are fetched, their resolved addresses are checked, and redirects are not followed, so neither inventory.internal nor its IP address nor a redirect can be previewed."
+    diff = '''
+--- a/newsroom/previews.py
++++ b/newsroom/previews.py
+@@ -1,11 +1,13 @@
+ """Fetches a web page and extracts a title and a short text snippet for a preview card."""
+ import codecs
+ import http.client
++import ipaddress
++import socket
+ from dataclasses import dataclass
+ from html.parser import HTMLParser
+ from urllib.error import HTTPError, URLError
+ from urllib.parse import urlsplit
+-from urllib.request import Request, urlopen
++from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+ from django.conf import settings
+
+@@ -57,14 +59,34 @@
+     return body.decode(charset, errors="replace")
+
+
++class _NoRedirects(HTTPRedirectHandler):
++    def redirect_request(self, *args, **kwargs):
++        return None  # report the redirect as an HTTPError instead of following it
++
++
++def _check_destination(parts):
++    """Only approved hosts, and only if they resolve to an ordinary address."""
++    if parts.hostname not in settings.PREVIEW_ALLOWED_HOSTS:
++        raise PreviewError("Previews are only available for approved sites.")
++    try:
++        infos = socket.getaddrinfo(parts.hostname, parts.port or 80, proto=socket.IPPROTO_TCP)
++    except (OSError, ValueError) as exc:
++        raise PreviewError("The link could not be reached.") from exc
++    for *_, sockaddr in infos:
++        address = ipaddress.ip_address(sockaddr[0])
++        if address.is_loopback or address.is_link_local or address.is_unspecified:
++            raise PreviewError("Previews are only available for approved sites.")
++
++
+ def fetch_preview(url):
+     parts = urlsplit(url)
+     if parts.scheme not in ("http", "https"):
+         raise PreviewError("Only http and https links can be previewed.")
++    _check_destination(parts)
+
+     request = Request(url, headers={"User-Agent": "NewsroomLinkPreview/1.0"})
+     try:
+-        with urlopen(request, timeout=settings.PREVIEW_TIMEOUT) as response:
++        with build_opener(_NoRedirects).open(request, timeout=settings.PREVIEW_TIMEOUT) as response:
+             body = response.read(settings.PREVIEW_MAX_BYTES)
+             status = response.status
+             final_url = response.geturl()
+--- a/config/settings.py
++++ b/config/settings.py
+@@ -70,3 +70,6 @@
+ PREVIEW_TIMEOUT = 3  # seconds
+ PREVIEW_MAX_BYTES = 256 * 1024
+ PREVIEW_SNIPPET_CHARS = 300
++
++# Sites a preview may be fetched from. Everything else is refused.
++PREVIEW_ALLOWED_HOSTS = ["news.internal"]
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "Internal services have many names besides localhost: inventory.internal, its IP address, other aliases. The deny-list blocks two spellings of this server and nothing else."
+    diff = '''
+--- a/newsroom/previews.py
++++ b/newsroom/previews.py
+@@ -61,6 +61,8 @@
+     parts = urlsplit(url)
+     if parts.scheme not in ("http", "https"):
+         raise PreviewError("Only http and https links can be previewed.")
++    if parts.hostname in ("localhost", "127.0.0.1"):
++        raise PreviewError("Links to this server cannot be previewed.")
+
+     request = Request(url, headers={"User-Agent": "NewsroomLinkPreview/1.0"})
+     try:
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "This only looks at URLs written with an IP address. A host name such as inventory.internal is never resolved and checked, so it still reaches the internal service."
+    diff = '''
+--- a/newsroom/previews.py
++++ b/newsroom/previews.py
+@@ -1,6 +1,7 @@
+ """Fetches a web page and extracts a title and a short text snippet for a preview card."""
+ import codecs
+ import http.client
++import ipaddress
+ from dataclasses import dataclass
+ from html.parser import HTMLParser
+ from urllib.error import HTTPError, URLError
+@@ -61,6 +62,12 @@
+     parts = urlsplit(url)
+     if parts.scheme not in ("http", "https"):
+         raise PreviewError("Only http and https links can be previewed.")
++    try:
++        address = ipaddress.ip_address(parts.hostname)
++    except ValueError:
++        address = None  # a host name, not an IP address
++    if address is not None and (address.is_private or address.is_loopback):
++        raise PreviewError("Links to internal addresses cannot be previewed.")
+
+     request = Request(url, headers={"User-Agent": "NewsroomLinkPreview/1.0"})
+     try:
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "The check runs in the browser of the person attacking. Editing the address bar, following a ?url= link or sending the request directly skips it; the server still fetches anything."
+    diff = '''
+--- a/newsroom/templates/newsroom/index.html
++++ b/newsroom/templates/newsroom/index.html
+@@ -11,6 +11,15 @@
+     <button class="button" type="submit">Preview</button>
+   </form>
+   {{ form.url.errors }}
++  <script>
++    document.querySelector("form").addEventListener("submit", function (event) {
++      const host = new URL(this.elements.url.value).hostname;
++      if (host === "localhost" || host.endsWith(".internal") || /^(10|127|172|192)\./.test(host)) {
++        event.preventDefault();
++        alert("Links to internal sites cannot be previewed.");
++      }
++    });
++  </script>
+
+   {% if error %}
+     <div class="msg error">{{ error }}</div>
+'''

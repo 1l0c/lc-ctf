@@ -1,0 +1,26 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}Sign in - Staff portal{% endblock %}
+
+{% block content %}
+  <div class="card auth">
+    <div class="auth-body">
+      <h1>Sign in</h1>
+      {% if form.non_field_errors %}
+        <div class="msg error">Your username and password did not match. Please try again.</div>
+      {% endif %}
+      <form method="post" action="{% url 'accounts:login' %}">
+        {% csrf_token %}
+        <label for="{{ form.username.id_for_label }}">Username</label>
+        {{ form.username }}
+        <label for="{{ form.password.id_for_label }}">Password</label>
+        {{ form.password }}
+        <div class="actions">
+          <button class="button" type="submit">Sign in</button>
+          <a href="{% url 'accounts:forgot_password' %}">Forgot your password?</a>
+        </div>
+      </form>
+    </div>
+    {% include "accounts/_art.html" %}
+  </div>
+{% endblock %}

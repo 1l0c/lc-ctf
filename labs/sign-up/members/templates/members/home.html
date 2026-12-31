@@ -1,0 +1,16 @@
+{% extends "members/base.html" %}
+
+{% block content %}
+  <section class="hero">
+    <div class="hero-copy">
+      <h1>Lunch talks</h1>
+      <p>Short talks by colleagues, every Tuesday and Thursday at noon. Create an account to see
+        the programme, rooms and speakers.</p>
+      <div class="actions">
+        <a class="button" href="{% url 'members:signup' %}">Create an account</a>
+        <a href="{% url 'members:login' %}">I already have one</a>
+      </div>
+    </div>
+    <div class="hero-art">{% include "members/_hero.html" %}</div>
+  </section>
+{% endblock %}

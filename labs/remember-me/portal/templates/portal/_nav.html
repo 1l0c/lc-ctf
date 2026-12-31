@@ -1,0 +1,4 @@
+<nav class="nav" aria-label="Main">
+  <a href="{% url 'portal:home' %}"{% if request.resolver_match.url_name == "home" %} aria-current="page"{% endif %}><svg aria-hidden="true"><use href="#tp-home"/></svg>Home</a>
+  <a href="{% url 'portal:console' %}"{% if request.resolver_match.url_name == "console" %} aria-current="page"{% endif %}><svg aria-hidden="true"><use href="#tp-sliders"/></svg>Console</a>
+</nav>

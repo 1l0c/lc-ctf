@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Team hub{% endblock %}</title>
+  {% include "accounts/_theme.html" %}
+</head>
+<body>
+  {% include "accounts/_icons.html" %}
+  <header>
+    <div class="bar">
+      <a class="brand" href="{% url 'accounts:home' %}"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg>Team hub</a>
+      <span class="who">
+        {% if user.is_authenticated %}
+          <nav class="nav">
+            <a href="{% url 'accounts:share' %}"{% if request.resolver_match.url_name == 'share' %} class="on"{% endif %}><svg class="i" aria-hidden="true"><use href="#i-link"/></svg>Share a link</a>
+            {% if user.is_staff %}<a href="{% url 'accounts:dashboard' %}"{% if request.resolver_match.url_name == 'dashboard' %} class="on"{% endif %}><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg>Dashboard</a>{% endif %}
+          </nav>
+          <span class="chip">
+            <span class="ava face-{{ user.pk|get_digit:1 }}" aria-hidden="true"></span>
+            <strong>{{ user.username }}</strong>
+            {% if user.is_staff %}<span class="tag">admin</span>{% endif %}
+          </span>
+          <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}
+            <button class="link" type="submit">Log out</button>
+          </form>
+        {% else %}
+          <span class="guest">
+            <a href="{% url 'accounts:login' %}">Log in</a>
+            <a class="button" href="{% url 'accounts:register' %}">Register</a>
+          </span>
+        {% endif %}
+      </span>
+    </div>
+  </header>
+  <main>
+    {% for message in messages %}
+      <div class="msg {{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

@@ -1,0 +1,23 @@
+{% extends "helpdesk/base.html" %}
+
+{% block title %}Edit profile - Helpdesk{% endblock %}
+
+{% block content %}
+  <div class="card narrow">
+    <h1>Edit profile</h1>
+    <form method="post" action="{% url 'helpdesk:profile' %}">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      <label for="{{ form.full_name.id_for_label }}">Full name</label>
+      {{ form.full_name }}
+      {{ form.full_name.errors }}
+      <label for="{{ form.phone.id_for_label }}">Phone</label>
+      {{ form.phone }}
+      {{ form.phone.errors }}
+      <div class="actions">
+        <button class="button" type="submit">Save</button>
+        <a href="{% url 'helpdesk:dashboard' %}">Cancel</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "newsroom/base.html" %}
+
+{% block title %}Equipment - Newsroom{% endblock %}
+
+{% block content %}
+  <h1>Equipment in stock</h1>
+  <p class="lead">What the IT desk can hand out today. Ask at the desk on the ground floor.</p>
+  {% if error %}
+    <div class="empty">
+    {% include "newsroom/_desk_art.html" %}
+    <div class="msg error">{{ error }}</div>
+    </div>
+  {% else %}
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Item</th><th>SKU</th><th>In stock</th></tr></thead>
+      <tbody>
+        {% for item in items %}
+          <tr><td><span class="eq-ico"><svg class="ico" aria-hidden="true"><use href="#i-{% if item.sku|slice:':2' == 'LT' %}laptop{% elif item.sku|slice:':2' == 'MN' %}monitor{% elif item.sku|slice:':2' == 'DK' %}dock{% elif item.sku|slice:':2' == 'HS' %}headset{% else %}box{% endif %}"/></svg></span>{{ item.name }}</td><td>{{ item.sku }}</td><td{% if item.in_stock == 0 %} class="none"{% endif %}>{{ item.in_stock }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  {% endif %}
+{% endblock %}

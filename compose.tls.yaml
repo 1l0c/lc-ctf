@@ -1,0 +1,21 @@
+# HTTPS for the platform, on top of compose.yaml. Used on a server, not for local development.
+#
+# 1. Put a certificate and its key in ./certs (cert.pem, key.pem). The key must be readable by
+#    the container's nginx user (uid 101). README.md has the command for a self-signed one.
+# 2. In .env set:
+#      COMPOSE_FILE=compose.yaml:compose.tls.yaml
+#      CTF_WEB_PORT=80
+#      CTF_SECURE_COOKIES=1
+#      CTF_CSRF_TRUSTED_ORIGINS=https://<host>
+# 3. docker compose up -d --wait
+#
+# The platform is then on https://<host> (CTF_TLS_PORT, default 443); CTF_WEB_PORT only
+# redirects to it. Lab instances stay on http://<host>:20000-20199.
+services:
+  web:
+    # Appended to the image's entrypoint (nginx -g "daemon off;").
+    command: ["-c", "/etc/nginx/nginx.tls.conf"]
+    ports:
+      - "${CTF_BIND_ADDR:-127.0.0.1}:${CTF_TLS_PORT:-443}:8443"
+    volumes:
+      - ./certs:/etc/nginx/certs:ro

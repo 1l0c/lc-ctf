@@ -1,0 +1,21 @@
+{% extends "documents/base.html" %}
+
+{% block content %}
+  <h1>Documents</h1>
+  <p class="muted">Policies, templates and calendars for everyone in the company.</p>
+  <div class="card">
+    <table>
+      <thead><tr><th>Document</th><th>Updated</th><th></th></tr></thead>
+      <tbody>
+        {% for document in documents %}
+          <tr>
+            <td><strong>{{ document.title }}</strong><br>
+              <span class="muted">{{ document.description }}</span></td>
+            <td class="muted">{{ document.updated|date:"j M Y" }}</td>
+            <td><a href="{% url 'documents:download' %}?file={{ document.filename|urlencode }}">Download</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

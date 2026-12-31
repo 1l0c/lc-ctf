@@ -1,0 +1,32 @@
+{% extends "ops/base.html" %}
+
+{% block title %}Data export · Operations tooling{% endblock %}
+
+{% block head %}{% include "ops/_ops_style.html" %}{% endblock %}
+{% block nav %}{% include "ops/_nav.html" with on="export" %}{% endblock %}
+
+{% block content %}
+  <h1>Data export</h1>
+  <p class="lead">Download a signed extract of an operations dataset.</p>
+
+  <div class="split">
+    <div class="group">
+      <h2>Datasets</h2>
+      <ul class="plain picks">
+        {% for dataset in datasets %}
+          <li{% if dataset == selected %} class="on"{% endif %}><a href="?dataset={{ dataset }}">{{ dataset }}</a></li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <svg class="ico" aria-hidden="true"><use href="#i-table"/></svg>
+        <h2>{{ selected }}</h2>
+      </div>
+      <p class="muted">A tamper-proof download link for this dataset:</p>
+      <span class="secret get"><a href="{{ link }}">Download {{ selected }} extract</a></span>
+      <p class="note">Tip: append <code>&amp;rows=&lt;n&gt;</code> to cap how many rows the extract contains.</p>
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "notes/base.html" %}
+
+{% block title %}{{ note.title }} - Notes{% endblock %}
+
+{% block content %}
+  <div class="card sheet">
+    <h1>{{ note.title }}</h1>
+    <p class="muted">Note #{{ note.pk }} &middot; by {{ note.owner.username }} &middot;
+      updated {{ note.updated_at|date:"j M Y, H:i" }}</p>
+    <div class="note-body">{{ note.body }}</div>
+    <div class="actions">
+      <a href="{% url 'notes:list' %}">Back to my notes</a>
+    </div>
+  </div>
+{% endblock %}

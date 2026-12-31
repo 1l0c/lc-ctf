@@ -1,0 +1,74 @@
+# Demo "lab" for the bot's end-to-end test, written exactly the way a real lab includes the bot
+# (see ../README.md). Started like the spawner starts a lab:
+#   docker compose -p ctf-bot-demo-t9130 -f labs/_base/bot/tests/compose.yml up -d --no-build --pull never --wait
+services:
+  app:
+    build: ./demo
+    image: ctf-lab-bot-demo:latest
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
+      start_interval: 1s
+    networks:
+      team:
+        aliases:
+          - ${CTF_ALIAS:-app}
+      bot:
+        aliases:
+          - app.internal
+
+  bot:
+    build: ../
+    image: ctf-lab-bot:latest
+    environment:
+      BOT_PUBLIC_PORT: ${CTF_PUBLIC_PORT:-8000}
+      BOT_UPSTREAM: app.internal:8000
+      BOT_LOGIN_MODE: form
+      BOT_LOGIN_PATH: /login/
+      BOT_LOGIN_FIELDS: '{"username": "admin"}'
+      BOT_LOGIN_CHECK_PATH: /api/me
+      # A second, cross-site origin served by the same app (an "attacker" site).
+      BOT_EXTRA_ORIGINS: http://exploit.test:${CTF_PUBLIC_PORT:-8000}=app.internal:8000
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
+      start_interval: 1s
+    networks:
+      bot:
+        aliases:
+          - bot.internal
+
+networks:
+  team:
+    name: ${CTF_NETWORK:-ctf-team-unset}
+    external: true
+  bot:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.inhibit_ipv4: "true"

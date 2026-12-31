@@ -1,0 +1,25 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Sign in - Team portal{% endblock %}
+
+{% block content %}
+  <div class="auth">
+  <div class="auth-art">{% include "portal/_art.html" with art="signin" %}</div>
+  <div class="card stack">
+    <h1>Sign in</h1>
+    <form method="post" action="{% url 'portal:login' %}">
+      {% csrf_token %}
+      <label for="{{ form.username.id_for_label }}">Username</label>
+      {{ form.username }}
+      <label for="{{ form.password.id_for_label }}">Password</label>
+      {{ form.password }}
+      <div class="actions">
+        <button class="button" type="submit">Sign in</button>
+        <a href="{% url 'portal:home' %}">Cancel</a>
+      </div>
+    </form>
+    <p class="hint">Trying the portal out? Use the demo account: username <code>demo</code>,
+      password <code>demo-portal-2026</code>.</p>
+  </div>
+  </div>
+{% endblock %}

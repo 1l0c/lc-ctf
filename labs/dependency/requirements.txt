@@ -1,0 +1,4 @@
+# The in-house auth library, installed from a local wheel (not published to any index).
+--no-index
+--find-links ./wheels
+acme-auth==1.4.0

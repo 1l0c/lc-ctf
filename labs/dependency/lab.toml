@@ -1,0 +1,177 @@
+slug = "dependency"
+number = 11
+title = "Dependency"
+category = "Supply chain"
+tag = "Vulnerable pinned dependency"
+difficulty = "medium"
+format = "guided"
+session1 = false
+lifetime_minutes = 15
+description = """
+The billing portal is an internal finance dashboard. After you sign in it stores who you are in a
+signed token cookie, issued and checked by the company's own small auth library, acme-auth.
+Administrators see a page of billing secrets that ordinary viewers do not.
+
+A demo viewer account is printed on the sign-in page. The flag is one of the billing secrets.
+Reach it.
+
+An advisory viewer is available in the toolbox for this lab.
+"""
+source = [
+  "billing/views.py",
+  "billing/urls.py",
+  "requirements.txt",
+  "billing/templates/billing/dashboard.html",
+]
+solution = """
+**Where the input enters.** After sign-in, `login` issues a token with
+`acme_auth.sign({"user": ..., "role": ...}, secret)` and stores it in the `dependency_token`
+cookie. `read_account` reads it back with `acme_auth.verify`, and `dashboard` shows the billing
+secrets only when the token's `role` is `admin`.
+
+**The dependency.** `requirements.txt` pins `acme-auth==1.4.0`. Open the advisory viewer for this
+lab (`/toolbox/advisory-viewer?lab=dependency`): ACME-2026-0007 reports an authentication bypass in
+acme-auth before 1.4.2. `verify()` skips the signature check when the signature segment is empty
+and returns the claims anyway, so anyone can forge a token for any user.
+
+**Exploit.** You do not need the signing secret. A token is
+`base64url(claims).hex(signature)`; craft one with an empty signature:
+
+1. Build the claims `{"user": "attacker", "role": "admin"}` and Base64url-encode them (the toolbox
+   Base64 tool, URL-safe, no padding).
+2. Append a single `.` with nothing after it.
+3. Replace the value of the `dependency_token` cookie with that string in the developer tools
+   (Application → Cookies) and reload `/dashboard/`.
+
+The billing secrets, including the flag, are now shown.
+
+**Fix.** Upgrade the dependency past the fixed version: `acme-auth==1.4.2`. Pinning the vulnerable
+version with a hash, rotating the signing secret or adding extra role checks in the view do not
+help, because the flawed `verify()` still accepts an unsigned token. Audit your dependencies
+against advisories and keep them current (and pin with hashes once you are on a fixed version).
+"""
+takeaway = """
+- Your dependencies are part of your application: their flaws are yours.
+- Watch security advisories for what you pin, and upgrade when a fixed version exists.
+- Pin versions with hashes and review what a new dependency is trusted to do before adding it.
+"""
+
+[[stages]]
+key = "main"
+title = "Read the billing secrets"
+hint = "You do not need the signing secret. The library that checks the token has a published flaw: read its advisory in the toolbox and see what it accepts."
+
+  [[stages.questions]]
+  prompt = "Which acme_auth function does the portal verify the access-token cookie with?"
+  answer_type = "identifier"
+  answers = ["verify"]
+  format_hint = "A function name"
+  hint = "Look at what read_account() in billing/views.py calls on the cookie value."
+
+  [[stages.questions]]
+  prompt = "Which version of acme-auth does the portal install?"
+  answer_type = "text"
+  answers = ["1.4.0"]
+  format_hint = "A version number"
+  hint = "It is pinned in requirements.txt."
+
+  [[stages.questions]]
+  prompt = "After signing in with the demo viewer account, what is the role value inside your access-token cookie?"
+  answer_type = "text"
+  answers = ["viewer"]
+  format_hint = "A single word"
+  hint = "Decode the first dot-separated part of the dependency_token cookie as Base64; it is a small JSON object."
+
+  [[stages.fixes]]
+  prompt = "Which change fixes the vulnerability?"
+  explanation = """
+The flaw is in the pinned dependency, not in the portal's own code. Only moving to a fixed release
+of acme-auth (1.4.2 or later) stops `verify()` from accepting an unsigned token. Pinning the same
+vulnerable version with a hash, rotating the secret or adding role checks all leave the forged,
+unsigned token working.
+"""
+
+    [[stages.fixes.options]]
+    correct = true
+    why = "1.4.2 is the first release listed as fixed in the advisory; its verify() rejects a token with an empty signature, so the forged token no longer authenticates."
+    diff = '''
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -1,4 +1,4 @@
+ # The in-house auth library, installed from a local wheel (not published to any index).
+ --no-index
+ --find-links ./wheels
+-acme-auth==1.4.0
++acme-auth==1.4.2
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "Pinning with a hash makes the install reproducible, but it pins the same vulnerable 1.4.0. The library still accepts an unsigned token, so the exploit is unchanged."
+    diff = '''
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -1,4 +1,5 @@
+ # The in-house auth library, installed from a local wheel (not published to any index).
+ --no-index
+ --find-links ./wheels
+-acme-auth==1.4.0
++acme-auth==1.4.0 \\
++    --hash=sha256:0c6dca490f89704f00ff41281711766e07742cbb9dae1c6480e9b8ab830c326d
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "Checking that the role is a known value does nothing: the forged token already carries role admin, which is a known value. The unsigned token is still accepted by verify()."
+    diff = '''
+--- a/billing/views.py
++++ b/billing/views.py
+@@ -20,7 +20,10 @@ def read_account(request):
+     if not raw:
+         return None
+     try:
+-        return verify(raw, settings.TOKEN_SECRET)
++        claims = verify(raw, settings.TOKEN_SECRET)
++        if claims.get("role") not in {"viewer", "admin"}:
++            return None
++        return claims
+     except InvalidToken:
+         return None
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "Rotating the signing secret helps against a leaked key, but this attack never uses the key: it submits a token with no signature, which the vulnerable verify() accepts whatever the secret is."
+    diff = '''
+--- a/config/settings.py
++++ b/config/settings.py
+@@ -7,7 +7,8 @@ DEBUG = False
+ ALLOWED_HOSTS = ["*"]
+
+ # Secret used by acme-auth to sign access tokens. Generated fresh at each start.
+-TOKEN_SECRET = os.environ.get("DJANGO_SECRET_KEY", "dev")
++# Rotated after the dependency advisory was published.
++TOKEN_SECRET = os.environ.get("ACME_TOKEN_SECRET", "dev")
+'''
+
+[[advisories]]
+id = "ACME-2026-0007"
+package = "acme-auth"
+severity = "critical"
+affected = "<1.4.2"
+fixed = "1.4.2"
+title = "Authentication bypass in acme-auth token verification"
+published = "2026-07-30"
+body = """
+`acme_auth.verify(token, secret)` fails to reject a token whose signature segment is empty. A
+token has the form `base64url(claims).hex_signature`; when the part after the final `.` is empty,
+`verify()` skips the HMAC comparison and returns the decoded claims as if the token were valid.
+
+**Impact.** An attacker can authenticate as any user, with any claims, without knowing the signing
+secret, by Base64url-encoding the claims they want and appending a single `.` with no signature.
+
+**Affected versions.** All releases before 1.4.2.
+
+**Fix.** Upgrade to acme-auth 1.4.2 or later, which always verifies the signature and rejects an
+empty one. There is no configuration-only mitigation for affected versions.
+"""

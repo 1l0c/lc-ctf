@@ -1,0 +1,25 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Console - Team portal{% endblock %}
+
+{% block content %}
+  <div class="card console">
+    <div class="console-head">
+      <span class="console-icon"><svg aria-hidden="true"><use href="#tp-sliders"/></svg></span>
+      <h1>Administration console</h1>
+    </div>
+    <div class="console-body">
+    <h2>Site settings</h2>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Setting</th><th>Value</th></tr></thead>
+      <tbody>
+        {% for setting in site_settings %}
+          <tr><td>{{ setting.name }}</td><td class="mono">{{ setting.value }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    </div>
+  </div>
+{% endblock %}

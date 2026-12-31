@@ -1,0 +1,28 @@
+<svg class="hero-art" viewBox="0 0 280 90" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="pulse-line" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="262" y2="0">
+      <stop offset="0" stop-color="#3ddc97" stop-opacity="0"/>
+      <stop offset=".45" stop-color="#3ddc97" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#3ddc97"/>
+    </linearGradient>
+    <linearGradient id="pulse-fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3ddc97" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#3ddc97" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="pulse-fade" gradientUnits="userSpaceOnUse" x1="20" y1="0" x2="200" y2="0">
+      <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+    <mask id="pulse-mask"><rect width="280" height="90" fill="url(#pulse-fade)"/></mask>
+  </defs>
+  <g mask="url(#pulse-mask)">
+    <path d="M0 18.5h280M0 36.5h280M0 54.5h280M0 72.5h280M82.5 0v90M118.5 0v90M154.5 0v90M190.5 0v90M226.5 0v90M262.5 0v90"
+          stroke="#fff" stroke-opacity=".055" stroke-width="1"/>
+    <path d="M0 54h60l7-5 7 5h14l6 9 9-42 9 50 7-17h22l7-5 7 5h14l6 9 9-42 9 50 7-17h45V90H0z" fill="url(#pulse-fill)"/>
+  </g>
+  <path d="M0 54h60l7-5 7 5h14l6 9 9-42 9 50 7-17h22l7-5 7 5h14l6 9 9-42 9 50 7-17h45" fill="none"
+        stroke="url(#pulse-line)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="262" cy="54" r="13" fill="#3ddc97" fill-opacity=".1"/>
+  <circle cx="262" cy="54" r="7.5" fill="#3ddc97" fill-opacity=".22"/>
+  <circle cx="262" cy="54" r="3.5" fill="#3ddc97"/>
+</svg>

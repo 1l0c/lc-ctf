@@ -1,0 +1,80 @@
+# Started by the spawner as:
+#   docker compose -p ctf-internal-tools-t<team_id> -f labs/internal-tools/compose.yml up -d --no-build --pull never --wait
+# with CTF_FLAGS, CTF_TEAM_ID, CTF_NETWORK, CTF_ALIAS and CTF_PUBLIC_PORT set.
+#
+# `app` is on the team network (reached through the gateway) and on a private network it shares
+# only with `provisioning`. On the private network `app` is reachable as intranet.corp, which is
+# the host its own status checker trusts, and `provisioning` as provisioning.internal.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: ../_base/Dockerfile.django
+      additional_contexts:
+        lab_base: ../_base
+    image: ctf-lab-internal-tools:latest
+    environment:
+      CTF_FLAGS: ${CTF_FLAGS:-}
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    healthcheck:
+      test: ["CMD", "/usr/bin/env", "-u", "CTF_FLAGS", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
+    networks:
+      team:
+        aliases:
+          - ${CTF_ALIAS:-app}
+      internal:
+        aliases:
+          - intranet.corp
+
+  provisioning:
+    build:
+      context: ./provisioning
+    image: ctf-lab-internal-tools-provisioning:latest
+    environment:
+      CTF_FLAGS: ${CTF_FLAGS:-}
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    healthcheck:
+      test: ["CMD", "/usr/bin/env", "-u", "CTF_FLAGS", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
+      start_interval: 1s
+    networks:
+      internal:
+        aliases:
+          - provisioning.internal
+
+networks:
+  team:
+    name: ${CTF_NETWORK:-ctf-team-unset}
+    external: true
+  internal:
+    internal: true
+    driver_opts:
+      # No host address on this bridge: without it, containers here can reach services
+      # listening on the Docker host.
+      com.docker.network.bridge.inhibit_ipv4: "true"

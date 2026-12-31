@@ -1,0 +1,15 @@
+{% extends "accounts/base.html" %}
+
+{% block content %}
+  <div class="card auth">
+    <div class="auth-body">
+      <h1>Welcome to the staff portal</h1>
+      <p>Sign in to see your account details and the notes your team has shared with you.</p>
+      <div class="actions">
+        <a class="button" href="{% url 'accounts:login' %}">Sign in</a>
+        <a href="{% url 'accounts:forgot_password' %}">Forgot your password?</a>
+      </div>
+    </div>
+    {% include "accounts/_art.html" %}
+  </div>
+{% endblock %}

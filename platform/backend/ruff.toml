@@ -1,0 +1,25 @@
+# Ruff configuration: target py314, the default rules minus the few below, 120-character lines.
+extend-exclude = ["migrations", ".venv", "*.md", "tests/fixtures"]
+target-version = "py314"
+line-length = 120
+
+[lint]
+ignore = [
+    "I001",    # imports are grouped by hand
+    "PYI034",  # __enter__ may name its class
+    "RUF012",  # Django reads plain lists on Meta and ModelAdmin classes
+    "SIM102",  # nested ifs where they read better
+    "TRY004",  # a wrong type in a spawner reply is invalid data, so ValueError
+]
+
+[lint.per-file-ignores]
+"tests/**" = [
+    "S101",     # assert is how pytest checks
+    "S105",     # hard-coded test secrets
+    "S106",
+    "PLR2004",  # magic values in assertions
+    "D",        # test docstrings optional
+    "ANN",
+    "ARG",      # fixtures used for side effects
+]
+"config/settings*.py" = ["F405"]

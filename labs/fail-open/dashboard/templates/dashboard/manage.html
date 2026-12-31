@@ -1,0 +1,15 @@
+{% extends "dashboard/base.html" %}
+
+{% block title %}Administration - Ops dashboard{% endblock %}
+
+{% block content %}
+  <h1>Administration</h1>
+  <p class="muted lead"><svg class="icon"><use href="#i-lock"/></svg>Administrators only. Values here are live; handle them with care.</p>
+  <div class="card flush">
+    <dl>
+      {% for setting in admin_settings %}
+        <dt>{{ setting.label }}</dt><dd class="mono">{{ setting.value }}</dd>
+      {% endfor %}
+    </dl>
+  </div>
+{% endblock %}

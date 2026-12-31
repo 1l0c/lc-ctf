@@ -1,0 +1,16 @@
+{% extends "newsroom/base.html" %}
+{% block content %}
+  <h1>Embargoed briefing</h1>
+  {% if briefing %}
+    <p>Welcome. Here is the briefing:</p>
+    <div class="reward">{{ briefing.text }}</div>
+  {% else %}
+    <p class="muted">Enter the embargo code from Communications. Codes are six letters, A to H.</p>
+    {% if attempted %}<div class="msg error">That code is not valid.</div>{% endif %}
+    <form class="row code" method="post">
+      {% csrf_token %}
+      <input type="text" name="code" maxlength="6" autocomplete="off">
+      <button class="button" type="submit">Open</button>
+    </form>
+  {% endif %}
+{% endblock %}

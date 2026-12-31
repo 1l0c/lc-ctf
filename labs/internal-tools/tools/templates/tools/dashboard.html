@@ -1,0 +1,29 @@
+{% extends "tools/base.html" %}
+{% block title %}Service status check{% endblock %}
+{% block content %}
+  <div class="card">
+    <h1>Service status check</h1>
+    <p class="muted">
+      Paste the URL of an intranet service and the dashboard fetches its status page for you.
+      Only services on <code>intranet.corp</code> can be checked.
+    </p>
+    <form method="get">
+      <label for="id_url">{{ form.url.label }}</label>
+      {{ form.url }}
+      {{ form.url.errors }}
+      <p><button class="button" type="submit">Check status</button></p>
+    </form>
+  </div>
+
+  {% if error %}
+    <div class="card"><div class="msg error">{{ error }}</div></div>
+  {% endif %}
+
+  {% if result %}
+    <div class="card">
+      <h2>Status of {{ result.url }}</h2>
+      <p class="muted">HTTP {{ result.status }} &middot; {{ result.content_type }}</p>
+      <pre>{{ result.body }}</pre>
+    </div>
+  {% endif %}
+{% endblock %}

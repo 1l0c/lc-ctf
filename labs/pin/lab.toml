@@ -1,0 +1,166 @@
+slug = "pin"
+number = 13
+title = "PIN"
+category = "GraphQL"
+tag = "Rate limit bypass with aliases"
+difficulty = "hard"
+format = "guided"
+session1 = false
+lifetime_minutes = 15
+description = """
+The account API protects a single admin account with a short numeric PIN. Sign in through the
+GraphQL API and the correct PIN returns the account secret, which is the flag.
+
+The API is rate limited so the PIN cannot simply be hammered one guess at a time. Find a way to
+get the flag anyway. A GraphiQL console is available at `/graphql`.
+"""
+source = [
+  "vault/schema.py",
+  "vault/views.py",
+  "vault/urls.py",
+]
+solution = """
+**Where the input enters.** The GraphQL `login(pin: String!)` mutation (in `vault/schema.py`)
+compares the submitted PIN to the account's PIN and returns `{ ok, flag }`; the flag is returned
+only on the correct PIN. Explore the schema in the GraphiQL console at `/graphql`; the `account`
+query shows the PIN is 4 digits (0000-9999).
+
+**What is trusted.** `vault/views.py` rate limits the API, but per *HTTP request*: it counts how
+many POSTs an address makes per minute, and the per-request cap on login mutations was left at
+10000. A single GraphQL request can contain many aliased copies of the same mutation, so one
+request can try thousands of PINs while counting as a single request against the limit.
+
+**Exploit.** Send one request whose body aliases the login mutation for a block of PINs:
+
+```
+mutation {
+  p0000: login(pin: "0000") { ok flag }
+  p0001: login(pin: "0001") { ok flag }
+  ...
+  p9999: login(pin: "9999") { ok flag }
+}
+```
+
+A few such requests cover the whole 0000-9999 space well within the per-minute limit. The alias
+whose `ok` is true carries the flag. (In the console you can paste a generated query; a short
+script in the browser console works too.)
+
+**Fix.** Rate limit per *attempt*, not per request, and cap how many operations one request may
+carry: `MAX_LOGINS_PER_REQUEST = 1`. Comparing the PIN in constant time, lowering the per-minute
+request limit or validating the PIN format do not help: one request can still carry every guess.
+"""
+takeaway = """
+- Rate-limit attempts, not HTTP requests: one GraphQL request can carry thousands of operations.
+- Cap aliases, batching and query depth.
+- Lock an account after a few failed attempts, and use secrets long enough that guessing is hopeless.
+"""
+
+[[stages]]
+key = "main"
+title = "Recover the account secret"
+hint = "The limit counts requests per minute, but one GraphQL request can carry many operations at once through aliases. The PIN is short enough to try every value."
+
+  [[stages.questions]]
+  prompt = "Which mutation field signs in with the account PIN?"
+  answer_type = "identifier"
+  answers = ["login"]
+  format_hint = "A GraphQL field name"
+  hint = "See the Mutation type in vault/schema.py or the GraphiQL schema explorer."
+
+  [[stages.questions]]
+  prompt = "Which field on the login result carries the account secret?"
+  answer_type = "identifier"
+  answers = ["flag"]
+  format_hint = "A GraphQL field name"
+  hint = "Look at the fields that the mutation from question 1 returns."
+
+  [[stages.questions]]
+  prompt = "How many digits is the account PIN?"
+  answer_type = "number"
+  answers = ["4"]
+  format_hint = "A number"
+  hint = "The account query exposes the PIN length; run it in the GraphiQL console."
+
+  [[stages.fixes]]
+  prompt = "Which change fixes the vulnerability?"
+  explanation = """
+The limit must count login attempts, not HTTP requests. Capping the number of login operations a
+single request may carry (to 1) stops one request from trying thousands of PINs. Constant-time
+comparison, a lower per-minute request limit and PIN-format checks all leave the aliasing trick
+working, because one request can still carry every guess.
+"""
+
+    [[stages.fixes.options]]
+    correct = true
+    why = "A request may now carry only one login mutation, so each guess costs one request and the per-minute limit applies per attempt. A single normal sign-in still works."
+    diff = '''
+--- a/vault/views.py
++++ b/vault/views.py
+@@ -11,6 +11,6 @@ from graphql.language import ast
+ RATE_LIMIT_PER_MINUTE = 20
+ # Maximum number of login mutations accepted in one request. Raised to 10000 while load-testing
+ # the endpoint and never lowered again.
+-MAX_LOGINS_PER_REQUEST = 10000
++MAX_LOGINS_PER_REQUEST = 1
+
+ _recent_requests = defaultdict(list)
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "Constant-time comparison stops a timing side channel, not brute force. One request can still alias thousands of guesses, and the correct one returns the flag."
+    diff = '''
+--- a/vault/schema.py
++++ b/vault/schema.py
+@@ -1,3 +1,5 @@
++import hmac
++
+ import graphene
+
+ from .models import Vault
+@@ -27,7 +29,7 @@ class Login(graphene.Mutation):
+     def mutate(self, info, pin):
+         vault = Vault.objects.get()
+-        if pin == vault.pin:  # a short numeric PIN, compared directly
++        if hmac.compare_digest(pin, vault.pin):
+             return Login(ok=True, flag=vault.flag)
+         return Login(ok=False, flag=None)
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "A stricter per-minute request limit still counts requests, not attempts. One request carrying thousands of aliased guesses is a single request, so it slips under any per-minute limit."
+    diff = '''
+--- a/vault/views.py
++++ b/vault/views.py
+@@ -9,7 +9,7 @@ from graphql.language import ast
+
+ # The account API is rate limited so the PIN cannot be guessed by hammering it.
+-RATE_LIMIT_PER_MINUTE = 20
++RATE_LIMIT_PER_MINUTE = 1
+ # Maximum number of login mutations accepted in one request. Raised to 10000 while load-testing
+ # the endpoint and never lowered again.
+ MAX_LOGINS_PER_REQUEST = 10000
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "Validating that the PIN is four digits changes nothing: every brute-force guess is already a four-digit number, so the aliased request still finds the PIN."
+    diff = '''
+--- a/vault/schema.py
++++ b/vault/schema.py
+@@ -1,3 +1,5 @@
++import re
++
+ import graphene
+
+ from .models import Vault
+@@ -27,6 +29,8 @@ class Login(graphene.Mutation):
+     def mutate(self, info, pin):
+         vault = Vault.objects.get()
++        if not re.fullmatch(r"\d{4}", pin):
++            return Login(ok=False, flag=None)
+         if pin == vault.pin:  # a short numeric PIN, compared directly
+             return Login(ok=True, flag=vault.flag)
+         return Login(ok=False, flag=None)
+'''

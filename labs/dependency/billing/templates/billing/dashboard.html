@@ -1,0 +1,40 @@
+{% extends "billing/base.html" %}
+
+{% block title %}Dashboard · Billing portal{% endblock %}
+
+{% block who %}
+  <span class="who">Signed in as <strong>{{ username }}</strong> ({{ role }}) ·
+    <a href="{% url 'billing:logout' %}">sign out</a></span>
+{% endblock %}
+
+{% block content %}
+  <h1>Dashboard</h1>
+  <p class="lead">This month: 1,284 invoices issued, 3 disputes open, next payout in 2 days.</p>
+
+  <div class="card activity">
+    <h2>Recent activity</h2>
+    <dl class="stats">
+      <dt>Invoices</dt><dd>1,284 issued</dd>
+      <dt>Refunds</dt><dd>12 processed</dd>
+      <dt>Payout</dt><dd>scheduled</dd>
+    </dl>
+  </div>
+
+  {% if role == "admin" %}
+    <div class="card keys">
+      <h2>Billing secrets</h2>
+      <p class="muted">Restricted to administrators.</p>
+      <dl>
+        {% for secret in secrets %}
+          <dt>{{ secret.label }}</dt>
+          <dd><span class="secret">{{ secret.value }}</span></dd>
+        {% endfor %}
+      </dl>
+    </div>
+  {% else %}
+    <div class="card keys locked">
+      <h2>Billing secrets</h2>
+      <p class="muted">You need an administrator account to view the billing secrets.</p>
+    </div>
+  {% endif %}
+{% endblock %}

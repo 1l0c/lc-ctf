@@ -1,0 +1,18 @@
+# Build context is platform/. Send only what the web image needs.
+*
+!schema.graphql
+!frontend
+!web/nginx.conf
+!web/nginx.tls.conf
+!web/http-common.conf
+!web/site.conf
+!web/proxy-headers.conf
+!web/csp.mjs
+frontend/node_modules
+frontend/.nuxt
+frontend/.output
+frontend/.data
+frontend/dist
+frontend/coverage
+frontend/.env
+frontend/**/.DS_Store

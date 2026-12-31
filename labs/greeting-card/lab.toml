@@ -1,0 +1,175 @@
+slug = "greeting-card"
+number = 16
+title = "Greeting card"
+category = "Injection"
+tag = "Server-side template injection"
+difficulty = "medium"
+format = "guided"
+session1 = false
+lifetime_minutes = 15
+description = """
+The greeting card studio lets you write a card and preview it. To personalise a card you can use
+a merge field such as `{{ recipient }}` in the message, and the server fills it in.
+
+The current rewards campaign has a secret reward code that is the flag. It is never shown on a
+card. Get it onto one anyway.
+"""
+source = [
+  "cards/views.py",
+  "cards/forms.py",
+  "cards/urls.py",
+]
+solution = """
+**Where the input enters.** The preview view (`cards/views.py`) takes the card `message` and
+renders it with `Template(message).render(Context(context))` so that merge fields like
+`{{ recipient }}` expand. That means the whole message is compiled as Django template *source*,
+not treated as text.
+
+**What is trusted.** The context the view renders the message with holds more than the recipient:
+it also includes `reward`, the campaign's reward code (the flag), passed in alongside so the
+voucher can print it. The card template never shows `reward`, but because the message is compiled
+as a template, the message can print any variable in that context.
+
+**Exploit.** Write a card whose message is:
+
+```
+{{ reward }}
+```
+
+Preview it. The card renders the reward code, which is the flag. (You can confirm the message is
+evaluated with something harmless first, for example `{{ 6|add:6 }}`, which shows `12`.)
+
+**Fix.** Treat the message as data, not as a template: render it as escaped text instead of
+compiling it (`card = {"recipient": recipient, "body": escape(message)}`). Escaping the HTML before
+compiling, stripping `{% %}` tags, or shortening the input limit all leave `{{ reward }}` working,
+because the message is still compiled as a template with the secret in its context. If you need
+merge fields, substitute a fixed allow-list of placeholders yourself rather than compiling user
+input.
+"""
+takeaway = """
+- User input is data for a template, never template source.
+- Compiling user text as a template gives the user everything in the template context, including what the page never shows.
+- Pass a template only the values it needs to display.
+"""
+
+[[stages]]
+key = "main"
+title = "Print the reward code"
+hint = "The message is not just shown, it is rendered: merge fields in it are evaluated. What else is in the context the message is rendered with?"
+
+  [[stages.questions]]
+  prompt = "Which class does the view use to compile the card message?"
+  answer_type = "identifier"
+  answers = ["Template"]
+  format_hint = "A class name"
+  hint = "See render_message in cards/views.py."
+
+  [[stages.questions]]
+  prompt = "Which context variable does the view pass to the message but the card never displays?"
+  answer_type = "identifier"
+  answers = ["reward"]
+  format_hint = "A variable name"
+  hint = "Read the context dict the view builds before rendering the message."
+
+  [[stages.questions]]
+  prompt = "Preview any card and read the line above your message. Which word does the card use to address the recipient?"
+  answer_type = "text"
+  answers = ["dear"]
+  format_hint = "A single word"
+  hint = "Submit the form once and look at the rendered card."
+
+  [[stages.fixes]]
+  prompt = "Which change fixes the vulnerability?"
+  explanation = """
+The message is user content and must be rendered as data, not compiled as a template. Showing it
+as escaped text stops any `{{ ... }}` from being evaluated. Escaping HTML, removing block tags or
+shortening the limit leave the message compiled as a template with the reward in its context, so
+`{{ reward }}` still prints the flag.
+"""
+
+    [[stages.fixes.options]]
+    correct = true
+    why = "The message is shown as escaped text, never compiled, so {{ reward }} appears literally instead of being evaluated. Plain cards still render correctly."
+    diff = '''
+--- a/cards/views.py
++++ b/cards/views.py
+@@ -1,6 +1,7 @@
+ from django.shortcuts import render
+ from django.template import Context, Template, TemplateSyntaxError
+ from django.utils.safestring import mark_safe
++from django.utils.html import escape
+
+ from .forms import CardForm
+ from .models import Campaign
+@@ -28,11 +29,8 @@ def preview(request):
+             "recipient": recipient,
+             "reward": campaign.reward_code,
+         }
+-        try:
+-            body = render_message(message, context)
+-            card = {"recipient": recipient, "body": mark_safe(body)}
+-        except TemplateSyntaxError as exc:
+-            error = f"Could not render the card: {exc}"
++        # The message is content, not a template: show it as text, with HTML escaped.
++        card = {"recipient": recipient, "body": escape(message)}
+     return render(request, "cards/preview.html", {"form": form, "card": card, "error": error})
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "HTML-escaping changes < > & but not the template braces { and }. The message is still compiled as a template, so {{ reward }} is still evaluated."
+    diff = '''
+--- a/cards/views.py
++++ b/cards/views.py
+@@ -1,6 +1,7 @@
+ from django.shortcuts import render
+ from django.template import Context, Template, TemplateSyntaxError
+ from django.utils.safestring import mark_safe
++from django.utils.html import escape
+
+ from .forms import CardForm
+ from .models import Campaign
+@@ -12,7 +13,7 @@ MESSAGE_MAX = 200
+
+ def render_message(message, context):
+     """Render a card message, expanding merge fields like {{ recipient }}."""
+-    return Template(message).render(Context(context))
++    return Template(escape(message)).render(Context(context))
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "Stripping {% %} block tags leaves {{ ... }} variable output untouched, and the flag is read with {{ reward }}, so the exploit still works."
+    diff = '''
+--- a/cards/views.py
++++ b/cards/views.py
+@@ -1,3 +1,5 @@
++import re
++
+ from django.shortcuts import render
+ from django.template import Context, Template, TemplateSyntaxError
+ from django.utils.safestring import mark_safe
+@@ -12,6 +14,7 @@ MESSAGE_MAX = 200
+
+ def render_message(message, context):
+     """Render a card message, expanding merge fields like {{ recipient }}."""
++    message = re.sub(r"{%.*?%}", "", message)
+     return Template(message).render(Context(context))
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "A shorter message limit does not help: {{ reward }} is only a dozen characters, well under any limit, and is still compiled as a template."
+    diff = '''
+--- a/cards/views.py
++++ b/cards/views.py
+@@ -9,7 +9,7 @@ from .models import Campaign
+ from .forms import CardForm
+ from .models import Campaign
+
+-MESSAGE_MAX = 200
++MESSAGE_MAX = 50
+
+
+ def render_message(message, context):
+'''

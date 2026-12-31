@@ -1,0 +1,16 @@
+{% extends "members/base.html" %}
+
+{% block title %}Staff area - Lunch talks{% endblock %}
+
+{% block content %}
+  <h1 class="page-title">Staff area</h1>
+  <p class="muted page-lead">Organiser information. Do not share outside the organising team.</p>
+  <div class="notes">
+  {% for note in notes %}
+    <div class="card note">
+      <div class="note-head"><span class="note-icon"><svg aria-hidden="true"><use href="#i-note"/></svg></span><strong>{{ note.title }}</strong></div>
+      <div class="note-body mono">{{ note.body }}</div>
+    </div>
+  {% endfor %}
+  </div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Administrators only - Team portal{% endblock %}
+
+{% block content %}
+  <div class="card empty">
+    {% include "portal/_art.html" with art="restricted" %}
+    <h1>Administrators only</h1>
+    <p class="muted">The console is restricted to portal administrators.</p>
+    <div class="actions">
+      <a href="{% url 'portal:home' %}">Back to the portal</a>
+    </div>
+  </div>
+{% endblock %}

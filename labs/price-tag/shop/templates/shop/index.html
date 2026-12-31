@@ -1,0 +1,20 @@
+{% extends "shop/base.html" %}
+
+{% block content %}
+  <h1>Spend your points</h1>
+  <div class="grid">
+    {% for product in products %}
+      <div class="card product">
+        {% include "shop/_product_art.html" with slug=product.slug %}
+        <div class="product-body">
+          <h2>{{ product.name }}</h2>
+          <p class="muted">{{ product.description }}</p>
+          <div class="product-foot">
+            <p class="price">{{ product.price }} points</p>
+            <a class="button" href="{% url 'shop:product' product.slug %}">View</a>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% endblock %}

@@ -1,0 +1,164 @@
+slug = "sign-up"
+number = 4
+title = "Sign up"
+category = "Access control"
+tag = "Mass assignment"
+difficulty = "easy"
+format = "guided"
+session1 = true
+lifetime_minutes = 15
+description = """
+Lunch talks is the internal site for the lunchtime talk series. Anyone can create an account
+to see the programme. The organisers have a staff area with their own notes, and the flag is
+one of them.
+
+Create an account and get into the staff area.
+"""
+source = [
+  "members/forms.py",
+  "members/views.py",
+  "members/models.py",
+  "members/urls.py",
+  "members/templates/members/signup.html",
+]
+solution = """
+**Where the input enters.** The `signup` view binds the whole POST body to `SignUpForm`, a
+`ModelForm` on the custom `User` model, and saves it.
+
+**What is trusted.** `SignUpForm.Meta.fields` is `"__all__"`, so the form accepts every
+editable model field: `username` and `password`, but also `email`, `is_staff`,
+`is_superuser`, `groups`, `user_permissions` and `last_login`. The template only *renders*
+username and password; the form still *reads* the rest from the request if they are there.
+The password is hashed correctly with `set_password`, and the staff area correctly checks
+`request.user.is_staff`; the only problem is which fields the form lets the client set.
+
+**Exploit (browser only).**
+
+1. Open *Create an account*.
+2. In the developer tools, add a field to the form, for example with *Edit as HTML* on the
+   `<form>` element, or in the console:
+   `document.querySelector("form").insertAdjacentHTML("beforeend", '<input name="is_staff" value="on">')`
+3. Fill in a username and a password (8 characters or more) and click *Create account*.
+4. You are signed in with `is_staff` set. A *Staff area* link appears; open it
+   (`/staff/`) and read the note *Organiser access code*.
+
+Without the extra field the account is a normal member and `/staff/` returns 403.
+
+**Fix.** List the fields the form may set: `fields = ["username", "password"]`. An allow-list
+keeps new sensitive fields out by default; an `exclude` list, hidden inputs or JavaScript
+checks leave the server accepting whatever the client sends.
+"""
+takeaway = """
+- List the fields a form may set explicitly; never `fields = "__all__"` on a model with privileged attributes.
+- Privileges such as `is_staff` are granted by a separate, authorised action, not by a sign-up form.
+- When a model gains a new field, every form built on "all fields" silently exposes it.
+"""
+
+[[stages]]
+key = "main"
+title = "Open the staff area"
+hint = "The sign-up page shows two fields. Check how many fields the form behind it accepts."
+
+  [[stages.questions]]
+  prompt = "Which attribute of the user does the staff area check?"
+  answer_type = "identifier"
+  answers = ["is_staff"]
+  format_hint = "A model field name"
+  hint = "Read the staff view in members/views.py."
+
+  [[stages.questions]]
+  prompt = "What value is assigned to fields in the registration form's Meta class?"
+  answer_type = "identifier"
+  answers = ["__all__"]
+  format_hint = "A Python string value, without quotes"
+  hint = "Open members/forms.py and read the Meta class of the sign-up form."
+
+  [[stages.questions]]
+  prompt = "After signing up and signing in, how many talks are listed on your dashboard?"
+  answer_type = "number"
+  answers = ["4"]
+  format_hint = "A number"
+  hint = "Create an account and look at the dashboard shown after you sign in."
+
+  [[stages.fixes]]
+  prompt = "Which change fixes the vulnerability?"
+  explanation = """
+A `ModelForm` sets every model field it lists from the request, whatever the template shows.
+With `fields = "__all__"` that includes `is_staff`. The fix is an explicit allow-list of the
+fields a new user may choose. The other options either rely on the browser (a hidden input,
+a script) or use a deny-list that forgets the one field that matters.
+"""
+
+    [[stages.fixes.options]]
+    correct = true
+    why = "The form now only reads `username` and `password`. An `is_staff` value in the request is ignored, and any field added to the model later stays out of the form until someone adds it on purpose."
+    diff = '''
+--- a/members/forms.py
++++ b/members/forms.py
+@@ -7,7 +7,7 @@
+ class SignUpForm(forms.ModelForm):
+     class Meta:
+         model = User
+-        fields = "__all__"
++        fields = ["username", "password"]
+         widgets = {
+             "password": forms.PasswordInput,
+         }
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "The hidden input is part of the page the attacker controls. Changing its value to `on` (or `true`) in the developer tools still creates a staff account."
+    diff = '''
+--- a/members/templates/members/signup.html
++++ b/members/templates/members/signup.html
+@@ -7,6 +7,7 @@
+     <h1>Create an account</h1>
+     <form method="post" action="{% url 'members:signup' %}">
+       {% csrf_token %}
++      <input type="hidden" name="is_staff" value="false">
+       {{ form.non_field_errors }}
+       <label for="{{ form.username.id_for_label }}">Username</label>
+       {{ form.username }}
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "The script runs in the attacker's browser. Sending the POST from the console, editing the script or turning JavaScript off skips it, and the server still accepts `is_staff`."
+    diff = '''
+--- a/members/templates/members/signup.html
++++ b/members/templates/members/signup.html
+@@ -22,4 +22,15 @@
+       </div>
+     </form>
+   </div>
++  <script>
++    // Only send the fields this page shows; anything else was added by hand.
++    document.querySelector("form").addEventListener("submit", function () {
++      var allowed = ["csrfmiddlewaretoken", "username", "password"];
++      Array.from(this.elements).forEach(function (field) {
++        if (field.name && allowed.indexOf(field.name) === -1) {
++          field.remove();
++        }
++      });
++    });
++  </script>
+ {% endblock %}
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "A deny-list has to name every dangerous field, and this one forgets `is_staff`, which is exactly what the staff area checks."
+    diff = '''
+--- a/members/forms.py
++++ b/members/forms.py
+@@ -7,7 +7,7 @@
+ class SignUpForm(forms.ModelForm):
+     class Meta:
+         model = User
+-        fields = "__all__"
++        exclude = ["is_superuser", "groups", "user_permissions", "last_login"]
+         widgets = {
+             "password": forms.PasswordInput,
+         }
+'''

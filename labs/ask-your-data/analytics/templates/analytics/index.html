@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ask your data</title>
+  {% include "analytics/_theme.html" %}
+</head>
+<body>
+  <div class="top">
+    <header><div class="bar">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="9" fill="#4fd1b8"/>
+        <path d="M9 7h14a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4h-8l-5 4v-4H9a4 4 0 0 1-4-4v-8a4 4 0 0 1 4-4z" fill="#0a2b2f"/>
+        <path d="M11 19.5v-3M16 19.5v-6M21 19.5v-9" stroke="#4fd1b8" stroke-width="2.6" stroke-linecap="round"/>
+      </svg>
+      <span>Ask your data</span>
+    </div></header>
+    <div class="hero">
+      <h1>Ask your data</h1>
+      <p class="lead">Ask a question about the sales data in plain English; it is answered by running
+         a query against the database. Table: <code>sales(region, product, amount, sold_on)</code>.</p>
+    </div>
+  </div>
+  <main>
+    <div class="card ask">
+      <form method="post">
+        {% csrf_token %}
+        <label for="question">Your question</label>
+        <textarea id="question" name="question" rows="2" placeholder="e.g. total sales by region">{{ question }}</textarea>
+        <button class="button" type="submit">Run</button>
+      </form>
+    </div>
+
+    {% if sql %}
+      <div class="card">
+        <strong>Query</strong>
+        <pre class="sql">{{ sql }}</pre>
+        {% if error %}
+          <div class="msg error">{{ error }}</div>
+        {% elif columns %}
+          <div class="table-wrap">
+          <table>
+            <thead><tr>{% for c in columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+            <tbody>
+              {% for row in rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% empty %}<tr><td class="none" colspan="{{ columns|length }}">No rows</td></tr>{% endfor %}
+            </tbody>
+          </table>
+          </div>
+        {% endif %}
+      </div>
+    {% elif error %}
+      <div class="card"><div class="msg error">{{ error }}</div></div>
+    {% else %}
+      {% include "analytics/_empty.html" %}
+    {% endif %}
+  </main>
+</body>
+</html>

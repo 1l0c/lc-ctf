@@ -1,0 +1,149 @@
+# L&C CTF platform. Set up once with `python3 scripts/setup.py --build`, then:
+#
+#   docker compose up -d --wait      start (returns when every service is healthy)
+#   python3 scripts/down.py          stop (removes lab instances first)
+#
+# Only `web` (CTF_WEB_PORT, default 8080) and `gateway` (20000-20199) publish ports, on
+# CTF_BIND_ADDR (127.0.0.1).
+# Lab instances are not part of this file: the spawner starts them on demand as their own
+# Compose projects (ctf-<slug>-t<team>) on internal per-team networks (ctf-team-<id>).
+#
+# Networks:
+#   edge     web only; publishes 8080
+#   app      web <-> backend (internal: no route out)
+#   control  backend <-> spawner (internal)
+#   gateway  gateway only; publishes 20000-20199. The spawner attaches the gateway to every
+#            team network at run time. Lab containers share no network with web, backend or
+#            spawner.
+name: ctf
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
+services:
+  web:
+    <<: *hardening
+    build:
+      context: ./platform
+      dockerfile: web/Dockerfile
+    image: ctf-web:latest
+    container_name: ctf-web
+    ports:
+      - "${CTF_BIND_ADDR:-127.0.0.1}:${CTF_WEB_PORT:-8080}:8080"
+    networks: [edge, app]
+    tmpfs: [/tmp]
+    mem_limit: 64m
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
+      start_interval: 1s
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  backend:
+    <<: *hardening
+    build: ./platform/backend
+    image: ctf-backend:latest
+    container_name: ctf-backend
+    environment:
+      CTF_DJANGO_SECRET_KEY: ${CTF_DJANGO_SECRET_KEY:?CTF_DJANGO_SECRET_KEY is not set; run scripts/setup.py}
+      CTF_FLAG_SECRET: ${CTF_FLAG_SECRET:?CTF_FLAG_SECRET is not set; run scripts/setup.py}
+      CTF_ADMIN_PASSWORD: ${CTF_ADMIN_PASSWORD:?CTF_ADMIN_PASSWORD is not set; run scripts/setup.py}
+      CTF_SPAWNER_TOKEN: ${CTF_SPAWNER_TOKEN:?CTF_SPAWNER_TOKEN is not set; run scripts/setup.py}
+      CTF_SPAWNER_URL: http://spawner:9000
+      CTF_PROXY_COUNT: "1"
+      CTF_PUBLIC_HOST: ${CTF_PUBLIC_HOST:-}
+      CTF_ALLOWED_HOSTS: ${CTF_ALLOWED_HOSTS:-}
+      CTF_CSRF_TRUSTED_ORIGINS: ${CTF_CSRF_TRUSTED_ORIGINS:-}
+      CTF_SECURE_COOKIES: ${CTF_SECURE_COOKIES:-}
+      CTF_DEBUG: ${CTF_DEBUG:-}
+    volumes:
+      - data:/data
+      - ./labs:/labs:ro
+    tmpfs:
+      - /tmp
+      # collectstatic runs at every start; the root filesystem is read-only.
+      - /app/staticfiles:uid=10001,gid=10001,mode=0755
+    networks: [app, control]
+    mem_limit: 512m
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/csrf/', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+      start_interval: 1s
+
+  spawner:
+    <<: *hardening
+    build: ./platform/spawner
+    image: ctf-spawner:latest
+    container_name: ctf-spawner
+    environment:
+      CTF_SPAWNER_TOKEN: ${CTF_SPAWNER_TOKEN:?CTF_SPAWNER_TOKEN is not set; run scripts/setup.py}
+      CTF_LABS_DIR: /srv/labs
+      CTF_GATEWAY_CONTAINER: ctf-gateway
+      # Model-provider keys for the AI labs (17-20); passed through to each lab's llm-proxy.
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+    volumes:
+      # Root-equivalent on the host: the spawner shares a network with the backend only.
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./labs:/srv/labs:ro
+    tmpfs: [/tmp]
+    networks: [control]
+    mem_limit: 256m
+    pids_limit: 512
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
+    depends_on:
+      gateway:
+        condition: service_healthy
+
+  gateway:
+    <<: *hardening
+    build: ./platform/gateway
+    image: ctf-gateway:latest
+    container_name: ctf-gateway       # the spawner attaches team networks to this exact name
+    ports:
+      - "${CTF_BIND_ADDR:-127.0.0.1}:20000-20199:20000-20199"
+    networks: [gateway]
+    tmpfs: [/tmp]
+    mem_limit: 128m
+    pids_limit: 128
+    healthcheck:
+      # Any HTTP answer (usually the 502 "no instance" page) means nginx is serving.
+      test: ["CMD-SHELL", "wget -S -O /dev/null http://127.0.0.1:20000/ 2>&1 | grep -q 'HTTP/1.1 [0-9]'"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
+      start_interval: 1s
+
+networks:
+  edge: {}
+  app:
+    internal: true
+  control:
+    internal: true
+  gateway: {}
+
+volumes:
+  data:
+    name: ctf-backend-data

@@ -1,0 +1,40 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Console · Operations portal{% endblock %}
+
+{% block who %}
+  <span class="who">Signed in as <strong>{{ username }}</strong> ({{ role }}) ·
+    <a href="{% url 'portal:logout' %}">sign out</a></span>
+{% endblock %}
+
+{% block content %}
+  <h1>Console</h1>
+  <p class="lead">Everything is nominal. 3 regions healthy, last incident 41 days ago.</p>
+
+  <div class="card services">
+    <h2>Service health</h2>
+    <dl>
+      <dt>API</dt><dd>operational</dd>
+      <dt>Workers</dt><dd>operational</dd>
+      <dt>Database</dt><dd>operational</dd>
+    </dl>
+  </div>
+
+  {% if role == "admin" %}
+    <div class="card restricted">
+      <h2>Operations secrets</h2>
+      <p class="muted">Restricted to administrators.</p>
+      <dl>
+        {% for secret in secrets %}
+          <dt>{{ secret.label }}</dt>
+          <dd><span class="secret">{{ secret.value }}</span></dd>
+        {% endfor %}
+      </dl>
+    </div>
+  {% else %}
+    <div class="card restricted locked">
+      <h2>Operations secrets</h2>
+      <p class="muted">You need an administrator account to view the operations secrets.</p>
+    </div>
+  {% endif %}
+{% endblock %}

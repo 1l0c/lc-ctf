@@ -1,0 +1,212 @@
+slug = "remember-me"
+number = 21
+title = "Remember me"
+category = "Integrity and logging"
+tag = "Unsigned client-side data"
+difficulty = "easy"
+format = "guided"
+session1 = true
+lifetime_minutes = 15
+description = """
+The team portal keeps you signed in on your device for 30 days, so you never have to type
+your password twice. A demo account is available on the sign-in page.
+
+The administration console lists the portal's site settings, and one of them is the flag.
+Only administrators may open it. Open it anyway.
+"""
+source = [
+  "portal/views.py",
+  "portal/urls.py",
+  "portal/templates/portal/base.html",
+]
+solution = """
+**Where the input enters.** After a successful sign-in, `login_view` builds a small profile
+`{"id": ..., "username": ..., "role": ...}`, turns it into JSON, base64-encodes it with
+`encode_profile` and stores it in the `remember-me_user` cookie. On every later request
+`current_profile` reads that cookie back with `decode_profile`.
+
+**What is trusted.** Base64 is an encoding, not a protection: anyone can decode and re-encode
+it. Nothing in the cookie is signed, so the server cannot tell whether it wrote the value
+itself. The `console` view only checks `profile.get("role") != "admin"`, using whatever the
+browser sent.
+
+**Exploit (browser only).**
+
+1. Sign in with the demo account shown on the sign-in page (`demo` / `demo-portal-2026`).
+2. Open the developer tools console and decode the cookie:
+   ```js
+   const raw = document.cookie.split("; ").find(c => c.startsWith("remember-me_user=")).split("=")[1];
+   JSON.parse(atob(raw))   // {id: 5, username: "demo", role: "member"}
+   ```
+   (The cookie is not `HttpOnly`, so the page can read it. You can also copy the value from
+   *Application > Cookies* and paste it into the platform's base64 tool.)
+3. Write it back with the role changed:
+   ```js
+   document.cookie = "remember-me_user=" + btoa(JSON.stringify({id: 5, username: "demo", role: "admin"})) + "; path=/";
+   ```
+4. Click *Open the console*. The site settings show the flag as `maintenance_token`.
+
+You do not even need the demo account: a guest can write a cookie from scratch with the
+format seen in `encode_profile`.
+
+**Fix.** Anything the client stores can be read and changed by the client. Either keep the
+identity on the server (Django's session framework, `login()` and `request.user`) or sign
+the cookie with the server's secret key (`set_signed_cookie` / `get_signed_cookie`) so that
+any change is rejected. Hiding the cookie from JavaScript, hashing it without a key or
+trusting an id taken from the same cookie do not stop a user from editing it.
+"""
+takeaway = """
+- Data stored in the browser belongs to the user: never trust an unsigned cookie.
+- Keep roles and identity in a server-side session, or sign the cookie and verify the signature.
+- Encoding (Base64) is not protection: anyone can decode it and encode a new value.
+"""
+
+[[stages]]
+key = "main"
+title = "Open the console"
+hint = "Sign in as the demo user and look at the cookies the portal sets. What is inside the one that remembers you, and does the server have any way to tell that you changed it?"
+
+  [[stages.questions]]
+  prompt = "Which key of the decoded remember-me cookie does the console check before it shows the site settings?"
+  answer_type = "identifier"
+  answers = ["role"]
+  format_hint = "A JSON key"
+  hint = "Read the console view in portal/views.py."
+
+  [[stages.questions]]
+  prompt = "Sign in as the demo user and decode your remember-me cookie. What is the value of the id key in it?"
+  answer_type = "number"
+  answers = ["5"]
+  format_hint = "A number"
+  hint = "DevTools lists cookies under Application; the toolbox has a Base64 decoder."
+
+  [[stages.fixes]]
+  prompt = "Which change fixes the vulnerability?"
+  explanation = """
+The cookie is the only place the server learns who you are, and it is plain base64 that the
+browser can rewrite at will. The fix is to make the server able to detect changes: Django's
+signed cookies add an HMAC computed with `SECRET_KEY`, which the client does not know, and
+`get_signed_cookie(..., default=None)` treats any edited value as no cookie at all (Django's
+own session framework, `login()` and `request.user`, is the other good option). An unkeyed
+hash can be recomputed by anyone, `HttpOnly` only hides the cookie from page scripts, and an
+id read from the same cookie is just as forgeable as the role.
+"""
+
+    [[stages.fixes.options]]
+    correct = true
+    why = "The cookie now carries an HMAC made with the server's secret key and a salt. Any edit to the profile breaks the signature, `get_signed_cookie` returns the default (`None`) and the visitor is treated as a guest."
+    diff = '''
+--- a/portal/views.py
++++ b/portal/views.py
+@@ -28,7 +28,9 @@
+ 
+ def current_profile(request):
+     """The visitor remembered by the cookie, or a guest."""
+-    value = request.COOKIES.get(REMEMBER_COOKIE)
++    value = request.get_signed_cookie(
++        REMEMBER_COOKIE, default=None, salt="portal.remember-me", max_age=REMEMBER_MAX_AGE
++    )
+     if not value:
+         return GUEST
+     try:
+@@ -59,9 +61,10 @@
+                 "role": "admin" if user.is_staff else "member",
+             }
+             response = redirect("portal:home")
+-            response.set_cookie(
++            response.set_signed_cookie(
+                 REMEMBER_COOKIE,
+                 encode_profile(profile),
++                salt="portal.remember-me",
+                 max_age=REMEMBER_MAX_AGE,
+                 samesite="Lax",
+             )
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "`HttpOnly` stops page scripts from reading the cookie and `SameSite=Strict` limits when it is sent, but the user still controls their own browser: the cookie can be edited under Application > Cookies or sent by hand, and the server still trusts it."
+    diff = '''
+--- a/portal/views.py
++++ b/portal/views.py
+@@ -63,7 +63,8 @@
+                 REMEMBER_COOKIE,
+                 encode_profile(profile),
+                 max_age=REMEMBER_MAX_AGE,
+-                samesite="Lax",
++                httponly=True,
++                samesite="Strict",
+             )
+             messages.success(request, f"Welcome back, {user.username}.")
+             return response
+@@ -77,7 +78,7 @@
+ @require_POST
+ def logout_view(request):
+     response = redirect("portal:home")
+-    response.delete_cookie(REMEMBER_COOKIE, samesite="Lax")
++    response.delete_cookie(REMEMBER_COOKIE, samesite="Strict")
+     messages.success(request, "You have been signed out.")
+     return response
+ 
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "A SHA-256 hash without a secret is not a signature. The code that computes it is public (and the algorithm is standard), so a user who edits the profile simply recomputes the hash, for example with the platform's hash tool."
+    diff = '''
+--- a/portal/views.py
++++ b/portal/views.py
+@@ -1,4 +1,5 @@
+ import base64
++import hashlib
+ import json
+ 
+ from django.contrib import messages
+@@ -18,11 +19,15 @@
+ def encode_profile(profile):
+     data = json.dumps(profile).encode()
+     # Without the "=" padding the value needs no quoting in the Set-Cookie header.
+-    return base64.b64encode(data).decode().rstrip("=")
++    payload = base64.b64encode(data).decode().rstrip("=")
++    return f"{payload}.{hashlib.sha256(payload.encode()).hexdigest()}"
+ 
+ 
+ def decode_profile(value):
+-    data = base64.b64decode(value + "=" * (-len(value) % 4))
++    payload, _, checksum = value.partition(".")
++    if hashlib.sha256(payload.encode()).hexdigest() != checksum:
++        raise ValueError("The remember-me cookie has been modified.")
++    data = base64.b64decode(payload + "=" * (-len(payload) % 4))
+     return json.loads(data)
+ 
+ 
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "The role now comes from the database, but the account is still chosen by the `id` and `username` in the unsigned cookie. Writing `{\"id\": 1, \"username\": \"admin\"}` makes the server load the administrator."
+    diff = '''
+--- a/portal/views.py
++++ b/portal/views.py
+@@ -3,6 +3,7 @@
+ 
+ from django.contrib import messages
+ from django.contrib.auth import authenticate
++from django.contrib.auth.models import User
+ from django.shortcuts import redirect, render
+ from django.views.decorators.http import require_POST
+ 
+@@ -37,7 +38,11 @@
+         return GUEST
+     if not isinstance(profile, dict):
+         return GUEST
+-    return profile
++    # Take the role from the database, not from the cookie.
++    user = User.objects.filter(pk=profile.get("id"), username=profile.get("username")).first()
++    if user is None:
++        return GUEST
++    return {"id": user.pk, "username": user.username, "role": "admin" if user.is_staff else "member"}
+ 
+ 
+ def home(request):
+'''

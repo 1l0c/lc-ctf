@@ -1,0 +1,36 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}Your account - Staff portal{% endblock %}
+
+{% block content %}
+  <h1>Your account</h1>
+  <div class="card profile">
+    <span class="avatar avatar-xl">{% include "accounts/_initials.html" %}</span>
+    <div>
+      <dl>
+        <dt>Username</dt><dd>{{ user.username }}</dd>
+        <dt>Name</dt><dd>{{ user.get_full_name|default:"-" }}</dd>
+        <dt>Email</dt><dd>{{ user.email }}</dd>
+        <dt>Role</dt><dd>{% if user.is_staff %}Administrator{% else %}Member{% endif %}</dd>
+      </dl>
+      <div class="actions">
+        <a class="button" href="{% url 'accounts:change_password' %}">
+          {% if must_change_password %}Choose a new password{% else %}Change password{% endif %}
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <h2>Your notes</h2>
+  {% for note in notes %}
+    <div class="card note">
+      <svg class="ico"><use href="#i-note"/></svg>
+      <div class="note-main">
+        <strong>{{ note.title }}</strong>
+        <div class="note-body mono">{{ note.body }}</div>
+      </div>
+    </div>
+  {% empty %}
+    <p class="muted empty">You have no notes.</p>
+  {% endfor %}
+{% endblock %}

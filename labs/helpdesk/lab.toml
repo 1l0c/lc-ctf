@@ -1,0 +1,377 @@
+slug = "helpdesk"
+number = 23
+title = "Helpdesk"
+category = "Chained labs"
+tag = "Chained access-control flaws"
+difficulty = "medium"
+format = "chained"
+session1 = false
+lifetime_minutes = 30
+description = """
+The Helpdesk is where customers raise support tickets and manage their account. Agents and
+administrators have their own tools behind the same site.
+
+This is a chained lab: three separate flaws, one after another. You start as an outsider with
+no account. Work through the stages in order; each one gives you what you need for the next.
+
+- **Stage 1.** You have no account. Find a way into a customer's account. The flag is on
+  their dashboard.
+- **Stage 2.** Signed in as that customer, read a ticket that is meant for staff only. The
+  flag is in the ticket.
+- **Stage 3.** Turn your customer account into an administrator and open the operations
+  console. The flag is there.
+
+There is no self-registration, and only customers can reset their own password.
+"""
+source = [
+  "helpdesk/views.py",
+  "helpdesk/forms.py",
+  "helpdesk/models.py",
+  "helpdesk/urls.py",
+  "helpdesk/middleware.py",
+  "config/settings.py",
+  "helpdesk/templates/helpdesk/dashboard.html",
+  "helpdesk/templates/helpdesk/profile.html",
+]
+solution = """
+**Stage 1: exposed log and leaked reset link.** `helpdesk/urls.py` maps `ops/logs/` to
+`log_viewer`, which shows the last 200 lines of the request log. Nothing links to it and
+nothing checks who is asking: no `login_required`, no role check. `forgot_password` also
+writes the whole reset link, token and all, into that log (`audit.info(... link=%s ...)`).
+Open `/ops/logs/` while signed out. One of the newest lines is
+`password reset email sent user=mwillis ... link=.../password-reset/confirm/?token=...`.
+Open that link: the token is valid, so you are signed in as `mwillis`, and the dashboard shows
+the stage-1 flag as the customer's priority support code.
+
+**Stage 2: IDOR on tickets.** Your dashboard lists only your own tickets, but their pages are
+`/tickets/<id>/`, handled by `ticket_detail`, which looks a ticket up by its id alone
+(`get_object_or_404(Ticket, pk=pk)`) behind nothing but `@login_required`. Signing in proves
+who you are; it does not decide which tickets you may read. Change the number in the address:
+one of the low ids is a staff-only ticket whose body holds the stage-2 flag.
+
+**Stage 3: mass assignment on the profile form.** `ProfileForm` is a `ModelForm` with
+`fields = "__all__"`, so besides `full_name` and `phone` (the only inputs the page renders) it
+also binds `is_admin` from the request. Open *Edit profile*, add a field `is_admin` set to
+`on` (for example with *Edit as HTML* in the developer tools, or by sending the POST by hand),
+and save. The operations console at `/console/` checks `request.user.profile.is_admin`, which
+is now true, and shows the stage-3 flag.
+
+**Fixes.** Keep the log viewer behind a staff check and never write a reset link to a log
+(stage 1). Authorise every object on the server, in the lookup itself:
+`get_object_or_404(Ticket, pk=pk, requester=request.user)` (stage 2). List the fields a form
+may set instead of `"__all__"`: `fields = ["full_name", "phone"]` (stage 3).
+"""
+takeaway = """
+- Small flaws add up: a leaked token, a missing ownership check and an open form field became an admin account.
+- Keep secrets out of logs and restrict who can read them.
+- Check ownership on every object access, and list the fields each form may set.
+- Fix every link of a chain; closing one does not make the others safe.
+"""
+
+[[stages]]
+key = "stage1"
+title = "Get into a customer's account"
+hint = "The reset link the portal emails is as good as a password. Find every place the code writes it, and who is allowed to read that place."
+
+  [[stages.fixes]]
+  prompt = "Which change fixes the exposed log?"
+  explanation = """
+A reset link is a password for the next 30 minutes, so it must never reach a log, and a log
+that collects personal data must not be world-readable. The fix stops writing the link and
+puts the viewer behind a staff check. Hiding the URL, encoding the link or lowering its log
+level all leave a usable token in a file that an outsider (or any signed-in customer) can
+still open.
+"""
+
+    [[stages.fixes.options]]
+    correct = true
+    why = "The link never reaches the log, so there is nothing to steal from it, and the viewer now needs a staff account, so an outsider cannot read it at all."
+    diff = '''
+--- a/helpdesk/views.py
++++ b/helpdesk/views.py
+@@ -6,7 +6,7 @@
+ from django.conf import settings
+ from django.contrib import messages
+ from django.contrib.auth import get_user_model, login
+-from django.contrib.auth.decorators import login_required
++from django.contrib.auth.decorators import login_required, user_passes_test
+ from django.core.exceptions import PermissionDenied
+ from django.core.mail import send_mail
+ from django.shortcuts import get_object_or_404, redirect, render
+@@ -51,8 +51,7 @@
+                 "minutes": int(RESET_LINK_LIFETIME.total_seconds() // 60),
+             })
+             send_mail("Reset your Helpdesk password", body, None, [user.email])
+-            audit.info("password reset email sent user=%s to=%s link=%s",
+-                       user.username, user.email, reset_url)
++            audit.info("password reset email sent user=%s to=%s", user.username, user.email)
+         # Same answer whether or not the account exists.
+         messages.success(request, "If that account exists, we have emailed it a reset link.")
+         return redirect("helpdesk:login")
+@@ -110,6 +109,7 @@
+     return render(request, "helpdesk/console.html", {"notes": ConsoleNote.objects.all()})
+ 
+ 
++@user_passes_test(lambda user: user.is_authenticated and (user.profile.is_agent or user.profile.is_admin))
+ def log_viewer(request):
+     try:
+         with open(settings.AUDIT_LOG_FILE, encoding="utf-8", errors="replace") as fh:
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "Hiding the address is not access control. The new path is right there in urls.py for anyone who reads or leaks the code, and the page still hands working reset links to whoever opens it."
+    diff = '''
+--- a/helpdesk/urls.py
++++ b/helpdesk/urls.py
+@@ -15,6 +15,6 @@
+     path("dashboard/", views.dashboard, name="dashboard"),
+     path("tickets/<int:pk>/", views.ticket_detail, name="ticket_detail"),
+     path("profile/", views.profile_edit, name="profile"),
+-    path("ops/logs/", views.log_viewer, name="logs"),
++    path("ops/trace-7f3a9c/", views.log_viewer, name="logs"),
+     path("console/", views.console, name="console"),
+ ]
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "Base64 is an encoding, not encryption: decoding it gives the reset link back. And login_required lets any signed-in customer read the log, where the older links are still in plain text."
+    diff = '''
+--- a/helpdesk/views.py
++++ b/helpdesk/views.py
+@@ -1,3 +1,4 @@
++import base64
+ import logging
+ import secrets
+ from datetime import timedelta
+@@ -52,7 +53,8 @@
+             })
+             send_mail("Reset your Helpdesk password", body, None, [user.email])
+             audit.info("password reset email sent user=%s to=%s link=%s",
+-                       user.username, user.email, reset_url)
++                       user.username, user.email,
++                       base64.b64encode(reset_url.encode()).decode())
+         # Same answer whether or not the account exists.
+         messages.success(request, "If that account exists, we have emailed it a reset link.")
+         return redirect("helpdesk:login")
+@@ -110,6 +112,7 @@
+     return render(request, "helpdesk/console.html", {"notes": ConsoleNote.objects.all()})
+ 
+ 
++@login_required
+ def log_viewer(request):
+     try:
+         with open(settings.AUDIT_LOG_FILE, encoding="utf-8", errors="replace") as fh:
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "The audit logger is configured at level DEBUG, so a debug line is written exactly like an info line. The link stays in the file and the viewer is still open to everyone."
+    diff = '''
+--- a/helpdesk/views.py
++++ b/helpdesk/views.py
+@@ -51,8 +51,8 @@
+                 "minutes": int(RESET_LINK_LIFETIME.total_seconds() // 60),
+             })
+             send_mail("Reset your Helpdesk password", body, None, [user.email])
+-            audit.info("password reset email sent user=%s to=%s link=%s",
+-                       user.username, user.email, reset_url)
++            audit.debug("password reset email sent user=%s to=%s link=%s",
++                        user.username, user.email, reset_url)
+         # Same answer whether or not the account exists.
+         messages.success(request, "If that account exists, we have emailed it a reset link.")
+         return redirect("helpdesk:login")
+'''
+
+[[stages]]
+key = "stage2"
+title = "Read the staff-only ticket"
+hint = "Your dashboard shows only your own tickets, but open one and look at the address. What decides which ticket you get back?"
+
+  [[stages.fixes]]
+  prompt = "Which change fixes the ticket page?"
+  explanation = """
+`@login_required` answers "is somebody signed in?", not "may this user read this ticket?". The
+object has to be authorised on the server using only what the server knows: the signed-in user
+from the session. Putting `requester=request.user` into the lookup means another user's ticket
+is simply not found. The other options trust something the client sends (the Referer header,
+an owner parameter) or notice the problem and show the ticket anyway.
+"""
+
+    [[stages.fixes.options]]
+    correct = true
+    why = "The lookup now matches only tickets owned by the signed-in user, taken from the session. Any other id returns 404, exactly like a ticket that does not exist."
+    diff = '''
+--- a/helpdesk/views.py
++++ b/helpdesk/views.py
+@@ -89,7 +89,7 @@
+ 
+ @login_required
+ def ticket_detail(request, pk):
+-    ticket = get_object_or_404(Ticket, pk=pk)
++    ticket = get_object_or_404(Ticket, pk=pk, requester=request.user)
+     return render(request, "helpdesk/ticket_detail.html", {"ticket": ticket})
+ 
+ 
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "The Referer header is sent by the client. Editing a ticket link in the developer tools and clicking it, or setting the header by hand, passes the check, and the lookup still ignores the owner."
+    diff = '''
+--- a/helpdesk/views.py
++++ b/helpdesk/views.py
+@@ -9,6 +9,7 @@
+ from django.contrib.auth.decorators import login_required
+ from django.core.exceptions import PermissionDenied
+ from django.core.mail import send_mail
++from django.http import Http404
+ from django.shortcuts import get_object_or_404, redirect, render
+ from django.template.loader import render_to_string
+ from django.urls import reverse
+@@ -89,6 +90,10 @@
+ 
+ @login_required
+ def ticket_detail(request, pk):
++    # Tickets may only be opened from inside the app, not by typing ids into the address bar.
++    referer = request.headers.get("Referer", "")
++    if not referer.startswith(request.build_absolute_uri("/")):
++        raise Http404("Ticket not found")
+     ticket = get_object_or_404(Ticket, pk=pk)
+     return render(request, "helpdesk/ticket_detail.html", {"ticket": ticket})
+ 
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "The view notices the ticket belongs to someone else, adds a message, and then renders it anyway. Detecting a problem is not enough: the view must stop before using the object."
+    diff = '''
+--- a/helpdesk/views.py
++++ b/helpdesk/views.py
+@@ -90,6 +90,8 @@
+ @login_required
+ def ticket_detail(request, pk):
+     ticket = get_object_or_404(Ticket, pk=pk)
++    if ticket.requester != request.user:
++        messages.error(request, "You do not have permission to view this ticket.")
+     return render(request, "helpdesk/ticket_detail.html", {"ticket": ticket})
+ 
+ 
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "The owner now comes from an owner query parameter the visitor controls. Opening /tickets/<id>/?owner=<the staff user id> matches the staff ticket again. The owner must come from the session, not the request."
+    diff = '''
+--- a/helpdesk/views.py
++++ b/helpdesk/views.py
+@@ -89,7 +89,7 @@
+ 
+ @login_required
+ def ticket_detail(request, pk):
+-    ticket = get_object_or_404(Ticket, pk=pk)
++    ticket = get_object_or_404(Ticket, pk=pk, requester_id=request.GET.get("owner"))
+     return render(request, "helpdesk/ticket_detail.html", {"ticket": ticket})
+ 
+ 
+--- a/helpdesk/templates/helpdesk/dashboard.html
++++ b/helpdesk/templates/helpdesk/dashboard.html
+@@ -22,7 +22,7 @@
+       <ul class="tickets">
+         {% for ticket in tickets %}
+           <li>
+-            <a href="{% url 'helpdesk:ticket_detail' ticket.pk %}">{{ ticket.subject }}</a>
++            <a href="{% url 'helpdesk:ticket_detail' ticket.pk %}?owner={{ ticket.requester_id }}">{{ ticket.subject }}</a>
+             <span class="pill">{{ ticket.status }}</span>
+           </li>
+         {% endfor %}
+'''
+
+[[stages]]
+key = "stage3"
+title = "Become an administrator"
+hint = "The profile page shows two inputs. Check how many fields the form behind it actually accepts, and what the operations console checks for."
+
+  [[stages.fixes]]
+  prompt = "Which change fixes the profile form?"
+  explanation = """
+A ModelForm sets every model field it lists from the request, whatever the template renders.
+With `fields = "__all__"` that includes `is_admin`. The fix is an explicit allow-list of the
+fields a user may edit. The other options rely on the browser (a hidden input, a script) or
+use a deny-list that forgets the one field that matters.
+"""
+
+    [[stages.fixes.options]]
+    correct = true
+    why = "The form now reads only full_name and phone. An is_admin value in the request is ignored, and any field added to the model later stays out of the form until someone adds it on purpose."
+    diff = '''
+--- a/helpdesk/forms.py
++++ b/helpdesk/forms.py
+@@ -10,7 +10,7 @@
+ class ProfileForm(forms.ModelForm):
+     class Meta:
+         model = Profile
+-        fields = "__all__"
++        fields = ["full_name", "phone"]
+         widgets = {
+             "full_name": forms.TextInput(attrs={"autocomplete": "name"}),
+             "phone": forms.TextInput(attrs={"autocomplete": "tel"}),
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "The hidden input is part of the page the attacker controls. Changing its value to on (or true) in the developer tools still saves a profile with is_admin set."
+    diff = '''
+--- a/helpdesk/templates/helpdesk/profile.html
++++ b/helpdesk/templates/helpdesk/profile.html
+@@ -7,6 +7,7 @@
+     <h1>Edit profile</h1>
+     <form method="post" action="{% url 'helpdesk:profile' %}">
+       {% csrf_token %}
++      <input type="hidden" name="is_admin" value="false">
+       {{ form.non_field_errors }}
+       <label for="{{ form.full_name.id_for_label }}">Full name</label>
+       {{ form.full_name }}
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "The script runs in the attacker's browser. Sending the POST from the console, editing the script or turning JavaScript off skips it, and the server still accepts is_admin."
+    diff = '''
+--- a/helpdesk/templates/helpdesk/profile.html
++++ b/helpdesk/templates/helpdesk/profile.html
+@@ -20,4 +20,15 @@
+       </div>
+     </form>
+   </div>
++  <script>
++    // Only send the fields this page shows; anything else was added by hand.
++    document.querySelector("form").addEventListener("submit", function () {
++      var allowed = ["csrfmiddlewaretoken", "full_name", "phone"];
++      Array.from(this.elements).forEach(function (field) {
++        if (field.name && allowed.indexOf(field.name) === -1) {
++          field.remove();
++        }
++      });
++    });
++  </script>
+ {% endblock %}
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "A deny-list has to name every dangerous field. This one excludes is_agent but forgets is_admin, which is exactly what the operations console checks."
+    diff = '''
+--- a/helpdesk/forms.py
++++ b/helpdesk/forms.py
+@@ -10,7 +10,7 @@
+ class ProfileForm(forms.ModelForm):
+     class Meta:
+         model = Profile
+-        fields = "__all__"
++        exclude = ["is_agent"]
+         widgets = {
+             "full_name": forms.TextInput(attrs={"autocomplete": "name"}),
+             "phone": forms.TextInput(attrs={"autocomplete": "tel"}),
+'''

@@ -1,0 +1,22 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}Log in - Team hub{% endblock %}
+
+{% block content %}
+  <div class="card auth">
+    <div class="stack" aria-hidden="true"><span class="ava"></span><span class="ava a2"></span><span class="ava a3"></span></div>
+    <h1>Log in</h1>
+    {% if error %}<div class="msg error">{{ error }}</div>{% endif %}
+    <form method="post" action="{% url 'accounts:login' %}">
+      {% csrf_token %}
+      <label for="id_username">Username</label>
+      <input type="text" name="username" id="id_username" autocomplete="username">
+      <label for="id_password">Password</label>
+      <input type="password" name="password" id="id_password" autocomplete="current-password">
+      <div class="actions">
+        <button class="button" type="submit">Log in</button>
+        <a href="{% url 'accounts:register' %}">Create an account</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

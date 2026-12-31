@@ -1,0 +1,52 @@
+# Throwaway test lab for the spawner: `app` plus an internal-only service on a private
+# network (the shape of the SSRF labs).
+x-hardening: &hardening
+  mem_limit: 256m
+  cpus: 0.5
+  pids_limit: 128
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  user: "10001:10001"
+  read_only: true
+  tmpfs: [/tmp]
+  restart: "no"
+
+services:
+  app:
+    <<: *hardening
+    build:
+      context: ../_testbase
+    image: ctf-lab-sample-private:latest
+    environment:
+      CTF_FLAGS: ${CTF_FLAGS}
+      CTF_TEAM_ID: ${CTF_TEAM_ID}
+      LAB_SLUG: sample-private
+    networks:
+      team:
+        aliases: ["${CTF_ALIAS}"]
+      backend: {}
+    depends_on: [secret]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
+
+  secret:
+    <<: *hardening
+    image: ctf-lab-sample-private:latest
+    command: ["secret"]
+    networks:
+      backend:
+        aliases: ["internal.corp"]
+
+networks:
+  team:
+    external: true
+    name: ${CTF_NETWORK}
+  backend:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.inhibit_ipv4: "true"

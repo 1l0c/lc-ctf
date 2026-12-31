@@ -1,0 +1,186 @@
+slug = "graph"
+number = 12
+title = "Graph"
+category = "GraphQL"
+tag = "Missing authorisation on a GraphQL relation"
+difficulty = "medium"
+format = "guided"
+session1 = true
+lifetime_minutes = 15
+description = """
+Team notes lets colleagues write notes for themselves and share some of them with everyone.
+The shared notes page is built on a GraphQL API, and the API comes with an in-browser console
+at `/graphql` so other teams can build on it.
+
+The admin keeps a private note with the release signing passphrase. Read it: the passphrase is
+the flag.
+"""
+source = [
+  "notes/schema.py",
+  "notes/models.py",
+  "config/urls.py",
+  "notes/templates/notes/index.html",
+]
+solution = """
+**Where the input enters.** Everything goes through one endpoint, `/graphql`
+(`GraphQLView` in `config/urls.py`). The client chooses which fields and relations to follow,
+so every field reachable from the root `Query` is part of the API, whatever the page uses.
+
+**What is trusted.** `resolve_public_notes` correctly filters `is_private=False`. But
+`NoteType` and `UserType` are `DjangoObjectType`s with `fields = "__all__"`: a note exposes
+its `owner` as a full `UserType`, and `UserType` exposes the reverse relation `notes` with no
+filter. The privacy check only exists at the entry point, not on the objects behind it.
+
+**Exploit (browser only).**
+
+1. Open `/graphql`. The console's *Docs* panel shows `Query.publicNotes`, `NoteType.owner`
+   and `UserType.notes` (introspection is on).
+2. Run `{ publicNotes { id title owner { id username } } }`. The first note belongs to
+   `admin` (id 3).
+3. Run `{ publicNotes { owner { username notes { title body isPrivate } } } }`. Under admin's
+   notes is *Release signing passphrase* with `isPrivate: true` and the flag in its body.
+
+The same works without the console: `GET /graphql?query=...` in the address bar, or `fetch` from
+the developer tools.
+
+**Fix.** Authorise every path to the data, not only the root field: list the fields each type
+exposes (`fields = (...)`, never `"__all__"`) and filter the `notes` relation in a resolver. Turning
+off GraphiQL or introspection is good hygiene for production, but it only hides the schema,
+and here the schema is in the source anyway.
+"""
+takeaway = """
+- Authorise in every resolver: in GraphQL, a relation is a path to data, and clients choose the path.
+- Expose fields explicitly instead of the whole model, and check each relation for who may follow it.
+- Turn introspection off in production; it is a map of everything you expose.
+"""
+
+[[stages]]
+key = "main"
+title = "Read the admin's private note"
+hint = "publicNotes only returns public notes. Look at what else a public note lets you reach, and whether those objects are filtered too."
+
+  [[stages.questions]]
+  prompt = "Which field on the note type marks a note as private?"
+  answer_type = "identifier"
+  answers = ["isPrivate", "is_private"]
+  format_hint = "A field name"
+  hint = "notes/models.py lists the fields of a note."
+
+  [[stages.questions]]
+  prompt = "In the docs panel, which field on the user type returns that user's notes?"
+  answer_type = "identifier"
+  answers = ["notes"]
+  format_hint = "A field name"
+  hint = "Open the docs panel of the query console and look up the user type."
+
+  [[stages.questions]]
+  prompt = "What is the id of the user who owns the first public note?"
+  answer_type = "number"
+  answers = ["3"]
+  format_hint = "A number"
+  hint = "Run the public notes query in the console and ask for each note's owner."
+
+  [[stages.fixes]]
+  prompt = "Which change fixes the vulnerability?"
+  explanation = """
+The public notes query is filtered, but a note leads to its owner and the owner leads to all of
+their notes. In GraphQL every field is an entry point, so each type must decide what it exposes
+and each relation must be filtered for the caller. The correct change lists the fields of both
+types explicitly and filters `UserType.notes` to public notes. Hiding the console, the schema or
+a field in the page leaves the same query working for anyone who sends it.
+"""
+
+    [[stages.fixes.options]]
+    correct = true
+    why = "Both types now expose only listed fields, and the notes relation returns only public notes, so no path through the graph reaches a private note."
+    diff = '''
+--- a/notes/schema.py
++++ b/notes/schema.py
+@@ -8,13 +8,16 @@
+ class UserType(DjangoObjectType):
+     class Meta:
+         model = User
+-        fields = "__all__"
++        fields = ("id", "username", "notes")
++
++    def resolve_notes(self, info):
++        return self.notes.filter(is_private=False)
+
+
+ class NoteType(DjangoObjectType):
+     class Meta:
+         model = Note
+-        fields = "__all__"
++        fields = ("id", "title", "body", "created_at", "owner")
+
+
+ class Query(graphene.ObjectType):
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "This removes the console page only. The API still answers POST and GET requests, so the same query sent with fetch or in the address bar still returns the private note."
+    diff = '''
+--- a/config/urls.py
++++ b/config/urls.py
+@@ -11,7 +11,7 @@
+
+ urlpatterns = [
+     path("healthz", healthz),
+-    path("graphql", GraphQLView.as_view(graphiql=True)),
++    path("graphql", GraphQLView.as_view(graphiql=False)),
+     path("graphiql/<str:name>", graphiql_asset, name="graphiql-asset"),
+     path("", include("notes.urls")),
+ ]
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "Blocking introspection hides the schema, but field names are easy to guess and are in the source. Queries that name owner and notes directly still return every note."
+    diff = '''
+--- /dev/null
++++ b/notes/middleware.py
+@@ -0,0 +1,7 @@
++class DisableIntrospectionMiddleware:
++    """Refuse schema introspection queries."""
++
++    def resolve(self, next, root, info, **args):
++        if info.field_name.lower() in ("__schema", "__type"):
++            raise Exception("Introspection is disabled")
++        return next(root, info, **args)
+--- a/config/settings.py
++++ b/config/settings.py
+@@ -54,6 +54,7 @@
+
+ GRAPHENE = {
+     "SCHEMA": "notes.schema.schema",
++    "MIDDLEWARE": ["notes.middleware.DisableIntrospectionMiddleware"],
+ }
+
+ SESSION_COOKIE_NAME = "graph_session"
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "The page no longer asks for the owner, but the API decides what can be asked, not the page. Anyone can still send a query that follows owner and notes."
+    diff = '''
+--- a/notes/templates/notes/index.html
++++ b/notes/templates/notes/index.html
+@@ -15,7 +15,6 @@
+           title
+           body
+           createdAt
+-          owner { id username }
+         }
+       }`;
+
+@@ -27,7 +26,7 @@
+       const meta = document.createElement("div");
+       meta.className = "meta";
+       const posted = new Date(note.createdAt).toLocaleDateString();
+-      meta.textContent = note.owner ? `${note.owner.username}, ${posted}` : posted;
++      meta.textContent = posted;
+       const body = document.createElement("p");
+       body.textContent = note.body;
+       card.append(title, meta, body);
+'''

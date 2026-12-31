@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Launch assistant{% endblock %}</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%236b3fe0'/%3E%3Cg transform='translate(4 4) rotate(45 12 12)' fill='%23fff'%3E%3Cpath fill-rule='evenodd' d='M12 1.5c3 2.6 4.5 6 4.5 9.8V16h-9v-4.7c0-3.8 1.5-7.2 4.5-9.8zm0 6.1a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8z'/%3E%3Cpath d='M7.5 12.5 4.8 16.4c-.3.5-.4 1-.3 1.6l.4 2 2.6-2.2zM16.5 12.5l2.7 3.9c.3.5.4 1 .3 1.6l-.4 2-2.6-2.2z'/%3E%3C/g%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg:#f7f5fc; --card:#fff; --text:#1c1530; --muted:#655f7c; --line:#e3ddf3;
+      --accent:#6b3fe0; --accent-dark:#5530c2; --accent-soft:#efe9ff; --ring:#6b3fe033;
+    }
+    * { box-sizing:border-box; }
+    html { -webkit-text-size-adjust:100%; }
+    body { margin:0; min-height:100vh; display:flex; flex-direction:column; color:var(--text);
+      background:var(--bg) radial-gradient(900px 420px at 50% -140px, #e9e0ff 0%, #f7f5fc00 70%) no-repeat;
+      font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+    .sprite { position:absolute; width:0; height:0; overflow:hidden; }
+
+    /* shell */
+    header { background:#ffffffd9; border-bottom:1px solid var(--line); }
+    .bar { max-width:1080px; margin:0 auto; padding:0 24px; display:flex; align-items:center; gap:12px;
+      height:60px; font-weight:650; font-size:15.5px; letter-spacing:-0.01em; }
+    .mark { flex:none; width:32px; height:32px; border-radius:10px; display:grid; place-items:center;
+      color:#fff; background:linear-gradient(140deg,#8a5cf6,#5a2fd0); box-shadow:0 4px 10px -4px #5a2fd099; }
+    .mark svg { width:20px; height:20px; fill:currentColor; }
+    main { flex:1; width:100%; max-width:728px; margin:0 auto; padding:0 24px; display:flex; flex-direction:column; }
+
+    /* page */
+    .stage { flex:1; display:flex; flex-direction:column; justify-content:center; padding:40px 0 96px; }
+    .intro { text-align:center; margin-bottom:28px; }
+    .intro .art { display:block; width:190px; height:auto; margin:0 auto 20px; }
+    h1 { font-size:32px; line-height:1.15; letter-spacing:-0.025em; font-weight:700; margin:0 0 10px; }
+    p.lead { color:var(--muted); margin:0 auto; max-width:520px; text-wrap:balance; }
+
+    /* conversation */
+    .stage.is-talking { justify-content:flex-start; padding:32px 0 0; }
+    .is-talking .intro { text-align:left; margin-bottom:24px; padding-bottom:20px; border-bottom:1px solid var(--line); }
+    .is-talking h1 { font-size:22px; margin-bottom:4px; }
+    .is-talking p.lead { margin:0; max-width:none; font-size:14.5px; text-wrap:wrap; }
+    .thread { display:flex; flex-direction:column; gap:18px; }
+    .turn { display:flex; align-items:flex-start; gap:12px; min-width:0; }
+    .turn.you { order:-1; justify-content:flex-end; }
+    .avatar { flex:none; width:34px; height:34px; border-radius:50%; display:grid; place-items:center;
+      color:#fff; background:linear-gradient(140deg,#8a5cf6,#5a2fd0); }
+    .avatar svg { width:19px; height:19px; fill:currentColor; }
+    .bubble { max-width:80%; padding:10px 16px; border-radius:18px 18px 4px 18px; background:var(--accent);
+      color:#fff; white-space:pre-wrap; overflow-wrap:anywhere; }
+
+    .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:16px; }
+    .card.reply { min-width:0; max-width:calc(100% - 46px); margin:0; padding:14px 18px;
+      border-radius:4px 18px 18px 18px; box-shadow:0 1px 2px #2c14600a; overflow-wrap:anywhere; }
+    .reply > :first-child { margin-top:0; } .reply > :last-child { margin-bottom:0; }
+    .reply p { margin:0 0 10px; } .reply ul, .reply ol { margin:10px 0; padding-left:22px; }
+    .reply li { margin:3px 0; } .reply li::marker { color:var(--accent); font-weight:600; }
+    .reply h1, .reply h2, .reply h3, .reply h4, .reply h5, .reply h6 { margin:16px 0 6px; line-height:1.3;
+      letter-spacing:-0.01em; font-weight:650; font-size:16px; }
+    .reply h1 { font-size:20px; } .reply h2 { font-size:18px; } .reply h3 { font-size:17px; }
+    .reply code { background:var(--accent-soft); color:#43259c; padding:1px 6px; border-radius:6px;
+      font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:0.9em; }
+    .reply blockquote { margin:10px 0; padding:8px 14px; border-left:3px solid var(--accent);
+      background:#f6f2ff; border-radius:0 10px 10px 0; color:#3a3154; }
+
+    /* composer */
+    .is-talking .dock { margin-top:auto; position:sticky; bottom:0; padding:28px 0 24px;
+      background:linear-gradient(#f7f5fc00, var(--bg) 28px); }
+    .card.composer { margin:0; padding:14px 14px 14px 18px; border-radius:20px;
+      box-shadow:0 1px 2px #2c14600a, 0 18px 36px -22px #4c28aa59; transition:border-color .15s, box-shadow .15s; }
+    .card.composer:focus-within { border-color:var(--accent); box-shadow:0 0 0 4px var(--ring), 0 18px 36px -22px #4c28aa59; }
+    .composer form { display:grid; grid-template-columns:1fr auto; column-gap:14px; align-items:end; }
+    label { display:block; grid-column:1 / -1; margin:0 0 4px; font-size:13px; font-weight:600; color:var(--muted); }
+    textarea { display:block; width:100%; min-height:72px; padding:2px 0; font:inherit; color:inherit; background:none;
+      border:0; border-radius:6px; outline:0; resize:vertical; }
+    textarea::placeholder { color:#7d7794; opacity:1; }
+    .button { background:var(--accent); color:#fff; border:0; border-radius:12px; padding:10px 42px 10px 18px;
+      font:inherit; font-weight:600; cursor:pointer; margin:0;
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23fff'%3E%3Cpath d='M2.01 21 23 12 2.01 3 2 10l15 2-15 2z'/%3E%3C/svg%3E");
+      background-repeat:no-repeat; background-position:right 15px center; background-size:17px;
+      transition:background-color .15s, transform .05s; }
+    .button:hover { background-color:var(--accent-dark); }
+    .button:active { transform:translateY(1px); }
+    .button:focus-visible { outline:3px solid var(--ring); outline-offset:2px; box-shadow:0 0 0 2px #fff, 0 0 0 4px var(--accent); }
+
+    @media (max-width:560px) {
+      .bar { padding:0 16px; height:56px; } main { padding:0 16px; }
+      .stage { justify-content:flex-start; padding:28px 0 32px; }
+      .intro .art { width:136px; margin-bottom:16px; }
+      h1 { font-size:27px; }
+      .stage.is-talking { padding-top:24px; }
+      .is-talking .dock { position:static; background:none; }
+      .bubble { max-width:88%; }
+      .avatar { width:30px; height:30px; } .avatar svg { width:17px; height:17px; }
+      .turn { gap:10px; } .card.reply { max-width:calc(100% - 40px); padding:12px 14px; }
+      .card.composer { padding:14px 16px; }
+      .composer form { grid-template-columns:1fr; }
+      .button { justify-self:end; margin-top:10px; }
+    }
+    @media (max-height:640px) { .is-talking .dock { position:static; background:none; } }
+  </style>
+</head>
+<body>
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-rocket" viewBox="0 0 24 24">
+      <g transform="rotate(45 12 12)">
+        <path fill-rule="evenodd" d="M12 1.5c3 2.6 4.5 6 4.5 9.8V16h-9v-4.7c0-3.8 1.5-7.2 4.5-9.8zm0 6.1a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8z"/>
+        <path d="M7.5 12.5 4.8 16.4c-.3.5-.4 1-.3 1.6l.4 2 2.6-2.2zM16.5 12.5l2.7 3.9c.3.5.4 1 .3 1.6l-.4 2-2.6-2.2z"/>
+        <path d="M10.3 17.4h3.4l-.7 2.6a1.04 1.04 0 0 1-2 0z"/>
+      </g>
+    </symbol>
+  </svg>
+  <header><div class="bar"><span class="mark"><svg aria-hidden="true"><use href="#i-rocket"/></svg></span>ACME Launch assistant</div></header>
+  <main>{% block content %}{% endblock %}</main>
+</body>
+</html>

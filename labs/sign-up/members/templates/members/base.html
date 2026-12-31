@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Lunch talks{% endblock %}</title>
+  {% include "members/_theme.html" %}
+</head>
+<body class="page-{{ request.resolver_match.url_name }}">
+  {% include "members/_icons.html" %}
+  <header>
+    <div class="bar">
+      <a class="brand" href="{% url 'members:home' %}"><svg aria-hidden="true"><use href="#logo"/></svg>Lunch talks</a>
+      <span class="who{% if user.is_authenticated %} who-member{% endif %}">
+        {% if user.is_authenticated %}
+          <a class="nav-talks" href="{% url 'members:dashboard' %}"><svg aria-hidden="true"><use href="#i-calendar"/></svg>Talks</a>
+          {% if user.is_staff %}<a class="nav-staff" href="{% url 'members:staff' %}"><svg aria-hidden="true"><use href="#i-note"/></svg>Staff area</a>{% endif %}
+          <span class="chip">
+            <span class="av" aria-hidden="true">{{ user.username|slice:":1" }}</span>
+            <span class="chip-text">Signed in as <strong>{{ user.username }}</strong></span>
+          </span>
+          <form method="post" action="{% url 'members:logout' %}">
+            {% csrf_token %}
+            <button class="link" type="submit"><svg aria-hidden="true"><use href="#i-out"/></svg>Sign out</button>
+          </form>
+        {% else %}
+          <a href="{% url 'members:login' %}">Sign in</a>
+          <a class="nav-cta" href="{% url 'members:signup' %}">Create an account</a>
+        {% endif %}
+      </span>
+    </div>
+  </header>
+  <main>
+    {% for message in messages %}
+      <div class="msg {{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+    <div class="stage">
+      {% if request.resolver_match.url_name == "signup" or request.resolver_match.url_name == "login" %}
+        {% include "members/_auth_art.html" %}
+      {% endif %}
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+  <footer>
+    <div class="foot-in">
+      <span class="foot-brand"><svg aria-hidden="true"><use href="#logo"/></svg>Lunch talks</span>
+    </div>
+  </footer>
+</body>
+</html>

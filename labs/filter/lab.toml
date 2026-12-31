@@ -1,0 +1,175 @@
+slug = "filter"
+number = 5
+title = "Filter"
+category = "Injection"
+tag = "Untrusted ORM filters"
+difficulty = "hard"
+format = "guided"
+session1 = false
+lifetime_minutes = 15
+description = """
+The internal newsroom lists company announcements and lets you narrow the list by team or by
+words in the title.
+
+One announcement is embargoed. Its briefing page opens only with a six-letter embargo code
+that Communications keeps to themselves. Find a way to learn the code, open the briefing and
+read the flag.
+"""
+source = [
+  "newsroom/views.py",
+  "newsroom/models.py",
+  "newsroom/urls.py",
+  "newsroom/templates/newsroom/list.html",
+  "newsroom/templates/newsroom/briefing.html",
+]
+solution = """
+**Where the input enters.** The list page links to `?team=Finance` and its search box sends
+`title__icontains=...`. The `release_list` view does not look at those names:
+`Release.objects.filter(**request.GET.dict())` turns every query-string key into a keyword
+argument for the ORM. The visitor therefore picks the field and the lookup, including fields
+the page never shows.
+
+**What is exposed.** `Release` has an `embargo_code` column that no template prints. The
+briefing page opens for that code (six letters from A to H, stated on the page). Because the
+filter accepts `embargo_code__startswith`, the list answers a yes/no question about the secret:
+does the embargoed release still appear?
+
+**Exploit (browser only).**
+
+1. Open the list and note the embargoed card, *Q4 results briefing*. Its number is `#4`.
+2. Edit the address bar: `/?embargo_code__startswith=A`. If the Q4 card is still listed the
+   code starts with A; if the page says "No releases match", try `B`, then `C`, and so on up
+   to `H`.
+3. Keep the letter that matches and add the next one: `/?embargo_code__startswith=AB` and so
+   on. Six letters need at most 8 tries each, about 48 requests in the worst case.
+4. Open *Embargoed briefing*, type the six letters (case does not matter) and press *Open*.
+   The page shows the flag.
+
+**Fix.** Never pass user-controlled keys to the ORM. Decide which filters the page offers and
+map them explicitly: read `team` and `title__icontains` from the query string, check `team`
+against the list of teams, and build the keyword arguments yourself. Blocking one lookup,
+hiding the column from the output or checking that the field exists all leave the visitor in
+charge of what the database is asked.
+"""
+takeaway = """
+- Never pass user-controlled keys to the ORM: the user then chooses the field and the lookup.
+- Map each allowed filter name to a fixed lookup, and reject everything else.
+- A field that no page displays is still readable if it can be filtered on: a yes/no answer leaks it one character at a time.
+"""
+
+[[stages]]
+key = "main"
+title = "Open the briefing"
+hint = "The list page narrows results with query-string parameters. Check what the view does with their names, and which model fields no template ever prints."
+
+  [[stages.questions]]
+  prompt = "Which view function builds the list of releases from the query string?"
+  hint = "Start from the URL pattern for the page that lists the releases."
+  answer_type = "identifier"
+  answers = ["release_list"]
+  format_hint = "A Python function name"
+
+  [[stages.questions]]
+  prompt = "Which Release field is never shown on the list page but is needed to open the briefing?"
+  hint = "Compare the model with what the list template prints, then see what the briefing view compares your input with."
+  answer_type = "identifier"
+  answers = ["embargo_code"]
+  format_hint = "A model field name"
+
+  [[stages.questions]]
+  prompt = "What is the number shown on the embargoed release's card?"
+  hint = "Open the running list page and find the card whose summary mentions an embargo."
+  answer_type = "number"
+  answers = ["4"]
+  format_hint = "A number, without the # sign"
+
+  [[stages.fixes]]
+  prompt = "Which change fixes the vulnerability?"
+  explanation = """
+The bug is that the visitor decides what the database is asked. The fix is to read only the
+filters the page offers and build the keyword arguments on the server. Anything that keeps
+`**request.GET.dict()` and tries to remove the dangerous part (one lookup, one column, unknown
+field names) leaves another lookup or the same field open.
+"""
+
+    [[stages.fixes.options]]
+    correct = true
+    why = "The view now builds its filters itself: only `team` (checked against the known teams) and `title__icontains` reach the ORM, and everything else in the query string is ignored. The visitor no longer chooses field names or lookups."
+    diff = '''
+--- a/newsroom/views.py
++++ b/newsroom/views.py
+@@ -9,7 +9,12 @@
+ 
+ def release_list(request):
+     try:
+-        releases = list(Release.objects.filter(**request.GET.dict()))
++        filters = {}
++        if request.GET.get("team") in TEAMS:
++            filters["team"] = request.GET["team"]
++        if request.GET.get("title__icontains"):
++            filters["title__icontains"] = request.GET["title__icontains"]
++        releases = list(Release.objects.filter(**filters))
+         error = None
+     except (FieldError, ValidationError, ValueError, TypeError, DatabaseError):
+         releases = []
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "This stops `__startswith` but the visitor still chooses the field and the lookup. `embargo_code__regex`, `__gte` and `__lt` leak the same value one character at a time."
+    diff = '''
+--- a/newsroom/views.py
++++ b/newsroom/views.py
+@@ -9,7 +9,10 @@
+ 
+ def release_list(request):
+     try:
+-        releases = list(Release.objects.filter(**request.GET.dict()))
++        filters = request.GET.dict()
++        if any("startswith" in key for key in filters):
++            raise ValidationError("Unsupported filter")
++        releases = list(Release.objects.filter(**filters))
+         error = None
+     except (FieldError, ValidationError, ValueError, TypeError, DatabaseError):
+         releases = []
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "`defer()` only changes which columns are loaded for display. The WHERE clause is built from the filter keys, so a lookup on `embargo_code` still decides which rows come back."
+    diff = '''
+--- a/newsroom/views.py
++++ b/newsroom/views.py
+@@ -9,7 +9,9 @@
+ 
+ def release_list(request):
+     try:
+-        releases = list(Release.objects.filter(**request.GET.dict()))
++        releases = list(
++            Release.objects.filter(**request.GET.dict()).defer("embargo_code")
++        )
+         error = None
+     except (FieldError, ValidationError, ValueError, TypeError, DatabaseError):
+         releases = []
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "This rejects keys that are not model fields, but `embargo_code` is a model field, so the hidden column can still be filtered on with any lookup. A list of valid names is not a list of allowed filters."
+    diff = '''
+--- a/newsroom/views.py
++++ b/newsroom/views.py
+@@ -9,7 +9,11 @@
+ 
+ def release_list(request):
+     try:
+-        releases = list(Release.objects.filter(**request.GET.dict()))
++        filters = request.GET.dict()
++        known = {field.name for field in Release._meta.get_fields()}
++        if any(key.split("__")[0] not in known for key in filters):
++            raise ValidationError("Unknown filter")
++        releases = list(Release.objects.filter(**filters))
+         error = None
+     except (FieldError, ValidationError, ValueError, TypeError, DatabaseError):
+         releases = []
+'''

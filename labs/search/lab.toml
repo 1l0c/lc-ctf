@@ -1,0 +1,173 @@
+slug = "search"
+number = 6
+title = "Search"
+category = "Injection"
+tag = "SQL injection"
+difficulty = "medium"
+format = "guided"
+session1 = true
+lifetime_minutes = 15
+description = """
+The office supplies catalogue has a simple product search. Type part of a name and the matching
+products appear in a table.
+
+The same database holds data that no page shows. One of the records there is the flag. Find it and read it.
+"""
+source = [
+  "catalog/views.py",
+  "catalog/models.py",
+  "catalog/urls.py",
+  "catalog/templates/catalog/search.html",
+]
+solution = """
+**Where the input enters.** The search form sends `q` as a query parameter. The `search` view in
+`catalog/views.py` puts it straight into the SQL text with an f-string:
+`f"WHERE name LIKE '%{q}%' ORDER BY name"`, then runs it with `cursor.execute(sql)`.
+
+**What is wrong.** The value is part of the query text, so a quote in `q` ends the string literal
+and the rest of the input is read as SQL. Search for `Visitor's` and the page says the search
+failed: the quote broke the query. The template prints every column the query returns, whatever
+they are.
+
+**Exploit (browser only).**
+
+1. The query selects 4 columns (`id, name, category, price`), so anything added with `UNION`
+   must also select 4.
+2. List the tables: search for
+   `zz' UNION SELECT 1, name, type, 2 FROM sqlite_master --`. The results include
+   `catalog_giftcard`, which no page displays (it is the `GiftCard` model in `catalog/models.py`).
+3. Read it: search for
+   `zz' UNION SELECT id, code, issued_to, balance FROM catalog_giftcard --`. The flag is the code
+   of the gift card issued to the CEO's fund.
+
+`zz` matches no product, so only the injected rows show; `--` comments out the rest of the
+line. A second statement after `;` is refused (SQLite runs one statement per call), and the
+database file is read-only, so nothing can be changed.
+
+**Fix.** Pass the value as a parameter: `cursor.execute("... WHERE name LIKE %s ...",
+[f"%{q}%"])`, or use the ORM (`Product.objects.filter(name__icontains=q)`). The database then
+treats it as data, never as SQL. Escaping quotes by hand gets the rules wrong (SQLite does not
+use backslashes), keyword deny-lists miss other spellings, and a length limit only shortens the
+payload.
+"""
+takeaway = """
+- Never build SQL by putting user input into the string; use the ORM or parameterised queries.
+- Parameters keep data and query apart, so input cannot change what the query does.
+- Give the application's database account only the tables and rights it needs.
+"""
+
+[[stages]]
+key = "main"
+title = "Find the hidden gift card"
+hint = "Try a search containing a single quote. The results table shows every column the query returns, so a query can return rows from somewhere else."
+
+  [[stages.questions]]
+  prompt = "Which query parameter ends up inside the SQL string?"
+  answer_type = "identifier"
+  answers = ["q"]
+  format_hint = "A parameter name"
+  hint = "Read the search view in catalog/views.py and follow the value into the query."
+
+  [[stages.questions]]
+  prompt = "How many columns does the search query select?"
+  answer_type = "number"
+  answers = ["4"]
+  format_hint = "A number"
+  hint = "Count the names between SELECT and FROM in that query."
+
+  [[stages.questions]]
+  prompt = "What is the name of the table that no page displays?"
+  answer_type = "identifier"
+  answers = ["catalog_giftcard"]
+  format_hint = "A table name, as the database names it"
+  hint = "SQLite keeps the list of its tables in a table called sqlite_master."
+
+  [[stages.fixes]]
+  prompt = "Which change fixes the vulnerability?"
+  explanation = """
+The search text was pasted into the SQL, so the database could not tell the developer's query
+from the user's input. A parameterised query sends the SQL and the value separately: whatever
+the value contains, it is compared with product names and never run. Hand-written escaping,
+keyword filters and length limits all keep pasting input into SQL and hope the input is harmless.
+"""
+
+    [[stages.fixes.options]]
+    correct = true
+    why = "The search text is now a bound parameter. Quotes, UNION or comments in it are matched as characters in product names, never read as SQL."
+    diff = '''
+--- a/catalog/views.py
++++ b/catalog/views.py
+@@ -12,11 +12,11 @@
+
+     sql = (
+         "SELECT id, name, category, price FROM catalog_product "
+-        f"WHERE name LIKE '%{q}%' ORDER BY name"
++        "WHERE name LIKE %s ORDER BY name"
+     )
+     try:
+         with connection.cursor() as cursor:
+-            cursor.execute(sql)
++            cursor.execute(sql, [f"%{q}%"])
+             columns = [col[0] for col in cursor.description]
+             rows = cursor.fetchall()
+     except DatabaseError:
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "SQLite does not treat a backslash as an escape character. The quote that follows it still ends the string, so the same UNION works unchanged."
+    diff = '''
+--- a/catalog/views.py
++++ b/catalog/views.py
+@@ -8,7 +8,9 @@
+
+ def search(request):
+     q = request.GET.get("q", "").strip()
++    # Escape quotes so a search for "Visitor's" does not break the query.
++    q = q.replace("'", "\\'")
+     columns, rows, error = [], [], None
+
+     sql = (
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "The filter looks for one spelling. UNION ALL SELECT, or a comment between the two words, passes it, and the input is still pasted into the SQL."
+    diff = '''
+--- a/catalog/views.py
++++ b/catalog/views.py
+@@ -1,4 +1,5 @@
+ import logging
++import re
+
+ from django.db import DatabaseError, connection
+ from django.shortcuts import render
+@@ -9,6 +10,10 @@
+ def search(request):
+     q = request.GET.get("q", "").strip()
+     columns, rows, error = [], [], None
++    if re.search(r"union\s+select", q, re.IGNORECASE):
++        return render(request, "catalog/search.html", {
++            "q": q, "columns": [], "rows": [], "error": "Invalid search.",
++        })
+
+     sql = (
+         "SELECT id, name, category, price FROM catalog_product "
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "A working payload fits in 60 characters: 'UNION SELECT 1,code,2,3 FROM catalog_giftcard-- is 49. Shorter input is still SQL."
+    diff = '''
+--- a/catalog/views.py
++++ b/catalog/views.py
+@@ -8,6 +8,7 @@
+
+ def search(request):
+-    q = request.GET.get("q", "").strip()
++    # Product names are short; nobody needs a longer search.
++    q = request.GET.get("q", "").strip()[:60]
+     columns, rows, error = [], [], None
+
+     sql = (
+'''

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Employee portal{% endblock %}</title>
+  {% include "accounts/_theme.html" %}
+</head>
+<body>
+  {% include "accounts/_icons.html" %}
+  <header>
+    <div class="bar">
+      <a class="brand" href="{% url 'accounts:index' %}"><svg aria-hidden="true"><use href="#i-logo"/></svg>Employee portal</a>
+      {% with page=request.resolver_match.url_name %}
+      <nav class="nav">
+        <a href="{% url 'accounts:index' %}"{% if page == "index" %} class="on"{% endif %}>Home</a>
+        <a href="{% url 'accounts:reset' %}"{% if page != "index" %} class="on"{% endif %}>Reset password</a>
+      </nav>
+      {% endwith %}
+    </div>
+  </header>
+  <main class="{% block main_class %}{% endblock %}">
+    {% for message in messages %}
+      <div class="msg {{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

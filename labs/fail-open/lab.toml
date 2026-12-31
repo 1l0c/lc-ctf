@@ -1,0 +1,171 @@
+slug = "fail-open"
+number = 10
+title = "Fail open"
+category = "Design and error handling"
+tag = "Failing open"
+difficulty = "easy"
+format = "guided"
+session1 = true
+lifetime_minutes = 15
+description = """
+The operations dashboard shows the status of the company's services. Access is controlled by
+a signed access token: every visitor automatically gets one with the `user` role, which is
+enough for the service overview.
+
+The *Administration* page is for the `admin` role only, and the flag is on it. Open it.
+"""
+source = [
+  "dashboard/access.py",
+  "dashboard/middleware.py",
+  "dashboard/views.py",
+  "dashboard/urls.py",
+  "config/settings.py",
+]
+solution = """
+**Where the token is checked.** `AccessTokenMiddleware` gives every visitor without one a
+token signed with `django.core.signing`: `{"sub": "visitor", "role": "user"}`, stored in the
+cookie `fail-open_access`. Every view is wrapped in `require_role`, which calls `has_role`.
+
+**What goes wrong.** `has_role` parses and verifies the token inside `try`, and its
+`except Exception:` branch logs the error and returns `True`. The signature check itself is
+correct: a valid `user` token gets 403 on `/manage/`, and you cannot forge an `admin` token
+without the key. But any token that fails to parse raises `BadSignature`, and the error path
+grants access to every page, including the administration page.
+
+**Exploit (browser only).**
+
+1. Open the dashboard. You get the cookie `fail-open_access`.
+2. Open *Administration*: 403, as expected.
+3. In the developer tools, *Application* (Chrome) or *Storage* (Firefox), *Cookies*, edit the
+   value of `fail-open_access`: add or change one character, or replace it with any text.
+   (Or run `document.cookie = "fail-open_access=broken; path=/"` in the console.)
+4. Reload `/manage/`. Verification fails, `has_role` returns `True`, and the page shows the
+   flag as *Break-glass maintenance key*.
+
+**Fix.** Fail closed: when a security check cannot reach a decision, the answer is "no".
+Catch only the exceptions you expect (`signing.BadSignature`, which also covers expired
+tokens) and deny access in that branch. Let anything unexpected propagate so it becomes a
+server error, not a free pass. Narrowing the `except` while still returning `True`, making the
+cookie `HttpOnly` or checking the token's shape first all keep the open door.
+"""
+takeaway = """
+- Fail closed: when a check cannot be completed, the answer is "no".
+- Catch the specific exception you expect; a bare `except` turns every bug into a way in.
+- Test the error path: send malformed input and check that access is refused.
+"""
+
+[[stages]]
+key = "main"
+title = "Open the administration page"
+hint = "A valid user token is rejected properly. Look at what happens when the token cannot be read at all."
+
+  [[stages.questions]]
+  prompt = "Which function reads the access-token cookie and decides whether the visitor has the required role?"
+  answer_type = "identifier"
+  answers = ["has_role"]
+  format_hint = "A Python function name"
+  hint = "dashboard/access.py holds the token code; find the function that reads the cookie value."
+
+  [[stages.questions]]
+  prompt = "Which exception class does its except clause catch?"
+  answer_type = "identifier"
+  answers = ["Exception"]
+  format_hint = "A Python class name"
+  hint = "Read the try block of that function."
+
+  [[stages.questions]]
+  prompt = "With a valid token for a normal user, what HTTP status does the administration page return?"
+  answer_type = "number"
+  answers = ["403"]
+  format_hint = "An HTTP status code"
+  hint = "Open the dashboard so you get a visitor token, then open the Administration page and read its status in the Network tab of the developer tools."
+
+  [[stages.fixes]]
+  prompt = "Which change fixes the vulnerability?"
+  explanation = """
+The problem is not which exceptions are caught but what the error path decides: it grants
+access. A broken, tampered or expired token must lead to "deny". The correct option catches
+the one expected exception, `signing.BadSignature`, and returns `False`; anything else now
+raises and becomes a 500 instead of an open door. The other options leave `return True` in
+place, so any value the server cannot verify still opens every page.
+"""
+
+    [[stages.fixes.options]]
+    correct = true
+    why = "A token that fails verification is now refused, so a tampered cookie gets 403 like any other non-admin. Only the expected exception is caught, so unexpected errors are no longer silently turned into access."
+    diff = '''
+--- a/dashboard/access.py
++++ b/dashboard/access.py
+@@ -22,11 +22,10 @@
+     try:
+         claims = signing.loads(token, salt=TOKEN_SALT, max_age=settings.ACCESS_TOKEN_MAX_AGE)
+         return ROLE_LEVELS.get(claims["role"], 0) >= ROLE_LEVELS[role]
+-    except Exception:
+-        # The dashboard is what on-call engineers open during an incident; a hiccup in
+-        # token handling must not lock them out. Log it and carry on.
+-        logger.exception("Could not verify access token")
+-        return True
++    except signing.BadSignature:
++        # Tampered, truncated or expired token: deny, and let the error page say so.
++        logger.warning("Rejected access token", exc_info=True)
++        return False
+ 
+ 
+ def require_role(role):
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "Catching specific exceptions is good practice, but a tampered token raises `BadSignature`, which is in the list, and the branch still returns `True`."
+    diff = '''
+--- a/dashboard/access.py
++++ b/dashboard/access.py
+@@ -22,10 +22,10 @@
+     try:
+         claims = signing.loads(token, salt=TOKEN_SALT, max_age=settings.ACCESS_TOKEN_MAX_AGE)
+         return ROLE_LEVELS.get(claims["role"], 0) >= ROLE_LEVELS[role]
+-    except Exception:
++    except (signing.BadSignature, KeyError, ValueError):
+         # The dashboard is what on-call engineers open during an incident; a hiccup in
+         # token handling must not lock them out. Log it and carry on.
+-        logger.exception("Could not verify access token")
++        logger.warning("Could not verify access token", exc_info=True)
+         return True
+ 
+ 
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "`HttpOnly` only hides the cookie from page scripts. The developer tools can still edit it, and any HTTP client can send whatever cookie it likes; the server still lets a broken token through."
+    diff = '''
+--- a/dashboard/middleware.py
++++ b/dashboard/middleware.py
+@@ -17,5 +17,6 @@
+         response = self.get_response(request)
+         if issued:
+             response.set_cookie(settings.ACCESS_COOKIE_NAME, issued,
+-                                max_age=settings.ACCESS_TOKEN_MAX_AGE, samesite="Lax")
++                                max_age=settings.ACCESS_TOKEN_MAX_AGE, samesite="Lax",
++                                httponly=True, secure=request.is_secure())
+         return response
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "Checking the shape only rejects values without exactly two colons. Changing one character of a real token keeps the shape, fails the signature check and still lands in the branch that returns `True`."
+    diff = '''
+--- a/dashboard/access.py
++++ b/dashboard/access.py
+@@ -17,7 +17,9 @@
+ 
+ def has_role(request, role):
+     token = request.COOKIES.get(settings.ACCESS_COOKIE_NAME)
+-    if not token:
++    # A signed token always has three parts: payload, timestamp and signature.
++    if not token or token.count(":") != 2:
++        logger.warning("Malformed access token")
+         return False
+     try:
+         claims = signing.loads(token, salt=TOKEN_SALT, max_age=settings.ACCESS_TOKEN_MAX_AGE)
+'''

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Helpdesk{% endblock %}</title>
+  {% block head %}{% endblock %}
+  {% include "helpdesk/_theme.html" %}
+</head>
+<body>
+  {% include "helpdesk/_icons.html" %}
+  <header>
+    <div class="bar">
+      <a class="brand" href="{% url 'helpdesk:home' %}"><svg aria-hidden="true"><use href="#hd-logo"/></svg>Helpdesk</a>
+      {% if user.is_authenticated %}
+        {% with page=request.resolver_match.url_name %}
+        <nav class="nav" aria-label="Main">
+          <a href="{% url 'helpdesk:dashboard' %}"{% if page == "dashboard" or page == "ticket_detail" %} aria-current="page"{% endif %}><svg aria-hidden="true"><use href="#i-dash"/></svg>Dashboard</a>
+          <a href="{% url 'helpdesk:profile' %}"{% if page == "profile" %} aria-current="page"{% endif %}><svg aria-hidden="true"><use href="#i-user"/></svg>Profile</a>
+        </nav>
+        {% endwith %}
+      {% endif %}
+      <span class="who">
+        {% if user.is_authenticated %}
+          <span class="chip"><span class="avatar av-{{ user.username|slice:":1"|lower }}" aria-hidden="true">{{ user.username|slice:":2" }}</span><span class="chip-text">Signed in as <strong>{{ user.username }}</strong></span></span>
+          <form method="post" action="{% url 'helpdesk:logout' %}">
+            {% csrf_token %}
+            <button class="link" type="submit">Sign out</button>
+          </form>
+        {% else %}
+          <a href="{% url 'helpdesk:login' %}">Sign in</a>
+        {% endif %}
+      </span>
+    </div>
+  </header>
+  <main>
+    {% for message in messages %}
+      <div class="msg {{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer>
+    <div class="foot">
+      <svg aria-hidden="true"><use href="#hd-logo"/></svg>Helpdesk
+    </div>
+  </footer>
+</body>
+</html>

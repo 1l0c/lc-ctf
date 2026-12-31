@@ -1,0 +1,31 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}Staff dashboard - Team hub{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h1>Staff dashboard</h1>
+    <p class="muted">Internal controls for administrators only.</p>
+    <p>Current staff access token:</p>
+    <p class="flag">{{ flag }}</p>
+  </div>
+
+  <div class="card">
+    <h2>Team directory</h2>
+    <p class="muted">Promote a teammate to give them administrator access.</p>
+    <table>
+      <tr><th>Username</th><th>Role</th><th></th></tr>
+      {% for member in members %}
+        <tr>
+          <td class="face-{{ member.pk|get_digit:1 }}">{{ member.username }}</td>
+          <td>{% if member.is_staff %}<span class="tag">admin</span>{% else %}member{% endif %}</td>
+          <td>
+            {% if not member.is_staff %}
+              <a href="{% url 'accounts:promote' %}?user={{ member.username }}">Promote</a>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </table>
+  </div>
+{% endblock %}

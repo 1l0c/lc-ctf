@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Newsroom{% endblock %}</title>
+  {% include "newsroom/_theme.html" %}
+</head>
+<body>
+  {% include "newsroom/_art.html" %}
+  {% with page=request.resolver_match.url_name %}
+  <header>
+    <div class="bar">
+      <a class="brand" href="{% url 'newsroom:list' %}">Newsroom</a>
+      <nav class="nav" aria-label="Main">
+        <span class="nav-item{% if page == 'list' %} current{% endif %}"><a href="{% url 'newsroom:list' %}">Company news</a></span>
+        <span class="nav-item nav-briefing{% if page == 'briefing' %} current{% endif %}"><a href="{% url 'newsroom:briefing' %}">Embargoed briefing</a></span>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap page-{{ page }}{% if not request.GET %} sec-all{% endif %}{% for team in teams %}{% if request.GET.team == team %} sec-{{ team|lower }}{% endif %}{% endfor %}">
+    <div class="panel">
+      {% if page == 'briefing' %}
+      <aside class="panel-art">
+        <svg viewBox="0 0 360 320" aria-hidden="true"><use href="#art-briefing"/></svg>
+      </aside>
+      {% endif %}
+      <div class="content">
+        {% block content %}{% endblock %}
+      </div>
+    </div>
+  </main>
+  <footer class="foot">
+    <div class="wrap">
+      <span class="foot-brand">Newsroom</span>
+    </div>
+  </footer>
+  {% endwith %}
+</body>
+</html>

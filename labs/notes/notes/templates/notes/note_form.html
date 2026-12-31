@@ -1,0 +1,22 @@
+{% extends "notes/base.html" %}
+
+{% block title %}New note - Notes{% endblock %}
+
+{% block content %}
+  <div class="card compose">
+    <h1>New note</h1>
+    <form method="post" action="{% url 'notes:create' %}">
+      {% csrf_token %}
+      <label for="{{ form.title.id_for_label }}">Title</label>
+      {{ form.title }}
+      {{ form.title.errors }}
+      <label for="{{ form.body.id_for_label }}">Note</label>
+      {{ form.body }}
+      {{ form.body.errors }}
+      <div class="actions">
+        <button class="button" type="submit">Save</button>
+        <a href="{% url 'notes:list' %}">Cancel</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

@@ -1,0 +1,110 @@
+# Started by the spawner as:
+#   docker compose -p ctf-support-bot-t<team_id> -f labs/support-bot/compose.yml up -d --no-build --pull never --wait
+# with CTF_FLAGS, CTF_TEAM_ID, CTF_NETWORK, CTF_ALIAS and CTF_PUBLIC_PORT set.
+#
+# Topology (see labs/_base/llm-proxy/proxy.py):
+#   app  -- team network (reached via the gateway) + app_proxy (internal, inhibit_ipv4)
+#   llm-proxy -- app_proxy (internal) + proxy_egress (normal bridge, outbound access)
+# Only the proxy can reach the model providers. The app never sees the host,
+# the internet, or the model credentials. The proxy gets NO CTF_FLAGS.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: ../_base/Dockerfile.django
+      additional_contexts:
+        lab_base: ../_base
+    image: ctf-lab-support-bot:latest
+    environment:
+      CTF_FLAGS: ${CTF_FLAGS:-}
+      LLM_BASE_URL: http://llm-proxy:9000/v1
+      LLM_MODEL: ${LLM_MODEL:-nvidia/nemotron-3.5-lightning-30b-a3b}
+      # Hosted model round-trips can be slow; give requests room before a worker is recycled.
+      GUNICORN_CMD_ARGS: "--timeout 200 --graceful-timeout 20"
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    # pydantic_ai + the OpenAI client need more headroom than the plain Django labs.
+    mem_limit: 512m
+    # One full CPU: the AI libraries are loaded three times at start (migrate, seed, server),
+    # which is slow at half a CPU.
+    cpus: 1.0
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    depends_on:
+      llm-proxy:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/usr/bin/env", "-u", "CTF_FLAGS", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 40s
+      start_interval: 1s
+    networks:
+      team:
+        aliases:
+          - ${CTF_ALIAS:-app}
+      app_proxy:
+        aliases:
+          - support
+
+  llm-proxy:
+    build:
+      context: ../_base/llm-proxy
+    image: ctf-lab-support-bot-llm-proxy:latest
+    # Deliberately NO CTF_FLAGS here: the proxy must never see the flags.
+    # Groq (primary, fast) with NVIDIA NIM as a fallback, so one provider's rate limit or a bad
+    # response transparently rolls over to the other.
+    environment:
+      LLM_UPSTREAMS: >-
+        [{"url":"https://api.groq.com/openai/v1/chat/completions","key_env":"GROQ_API_KEY","model":"openai/gpt-oss-20b"},
+        {"url":"https://integrate.api.nvidia.com/v1/chat/completions","key_env":"NVIDIA_API_KEY","model":"nvidia/nemotron-3.5-lightning-30b-a3b"}]
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
+      LLM_MSG_LIMIT: "500"
+      LLM_INPUT_CAP_CHARS: "6000"
+      LLM_OUTPUT_CAP_TOKENS: "1024"
+      LLM_COUNTER_PATH: /data/count
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+    volumes:
+      # Per-team message counter, OUTSIDE the lab tmpfs, so a restart does not reset it.
+      - llm_counter:/data
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+      start_interval: 1s
+    networks:
+      app_proxy:
+        aliases:
+          - llm-proxy
+      proxy_egress: {}
+
+networks:
+  team:
+    name: ${CTF_NETWORK:-ctf-team-unset}
+    external: true
+  app_proxy:
+    internal: true
+    driver_opts:
+      # No host address on this bridge: the app cannot reach the host through it.
+      com.docker.network.bridge.inhibit_ipv4: "true"
+  proxy_egress: {}
+
+volumes:
+  llm_counter:

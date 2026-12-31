@@ -1,0 +1,26 @@
+{% extends "dashboard/base.html" %}
+
+{% block content %}
+  <div class="page-head">
+    <h1>Service overview</h1>
+    <div class="health">
+      <p class="muted">{{ healthy }} of {{ services|length }} services operational.</p>
+      <div class="segs" aria-hidden="true">{% for service in services %}<i class="seg {{ service.status }}"></i>{% endfor %}</div>
+    </div>
+  </div>
+  <div class="card flush">
+    <table>
+      <thead><tr><th>Service</th><th>Status</th><th>Uptime (30 days)</th><th>Owner</th></tr></thead>
+      <tbody>
+        {% for service in services %}
+          <tr>
+            <td><div class="svc"><span class="tile"><svg class="icon"><use href="#{% if 'Billing' in service.name %}i-card{% elif 'portal' in service.name %}i-window{% elif 'Email' in service.name %}i-mail{% elif 'Search' in service.name %}i-search{% elif 'sign-on' in service.name %}i-enter{% else %}i-server{% endif %}"/></svg></span>{{ service.name }}</div></td>
+            <td><span class="status {{ service.status }}">{{ service.get_status_display }}</span></td>
+            <td class="uptime">{{ service.uptime }}%</td>
+            <td><div class="team"><span class="avatar" aria-hidden="true">{{ service.owner|first }}</span>{{ service.owner }}</div></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

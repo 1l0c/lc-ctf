@@ -1,0 +1,33 @@
+{% extends "ops/base.html" %}
+
+{% block title %}Operator console · Operations tooling{% endblock %}
+
+{% block head %}{% include "ops/_ops_style.html" %}{% endblock %}
+{% block nav %}{% include "ops/_nav.html" with on="console" %}{% endblock %}
+{% block who %}{% if authorized %}<span class="who"><span class="avatar" aria-hidden="true">{{ operator|make_list|first|upper }}</span><strong>{{ operator }}</strong></span>{% endif %}{% endblock %}
+
+{% block content %}
+  <h1>Operator console</h1>
+
+  {% if authorized %}
+    <p class="lead">Signed in as <strong>{{ operator }}</strong> (administrator).</p>
+    <div class="card">
+      <div class="card-head">
+        <svg class="ico" aria-hidden="true"><use href="#i-key"/></svg>
+        <h2>Internal console secret</h2>
+      </div>
+      <p class="muted">Restricted to administrators.</p>
+      <span class="secret">{{ secret }}</span>
+    </div>
+  {% else %}
+    <p class="lead">Restricted area.</p>
+    <div class="card gate">
+      {% include "ops/_lock.html" %}
+      <div>
+        <h2>Access denied</h2>
+        <p class="muted">The operator console is restricted to administrators. Present a valid
+          operator token signed by the tooling.</p>
+      </div>
+    </div>
+  {% endif %}
+{% endblock %}

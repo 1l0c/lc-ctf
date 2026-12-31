@@ -1,0 +1,15 @@
+{% extends "newsroom/base.html" %}
+
+{% block title %}{{ post.title }}{% endblock %}
+
+{% block content %}
+  <article class="card story">
+    <div class="cover">{% include "newsroom/_art.html" with slug=post.slug only %}</div>
+    <h1>{{ post.title }}</h1>
+    <div class="muted">{{ post.published_at|date:"j F Y" }}</div>
+    {{ post.body|linebreaks }}
+  </article>
+  <div class="story-foot">
+  <a class="back" href="{% url 'newsroom:posts' %}"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg>All posts</a>
+  </div>
+{% endblock %}

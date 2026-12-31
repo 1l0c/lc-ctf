@@ -1,0 +1,164 @@
+slug = "debug-admin"
+number = 25
+title = "Debug to admin"
+category = "Chained labs"
+tag = "Debug mode in production"
+difficulty = "insane"
+format = "chained"
+session1 = false
+lifetime_minutes = 30
+description = """
+A small internal operations tool sits behind a plain public status page. The status page is the
+only thing linked anywhere, but the operations team has more tooling than that, and an operator
+console that is meant for administrators only.
+
+This is a three-stage chain: one flag per stage. Work from the public site inwards. The app's
+source is in the Source code panel on this page.
+"""
+source = [
+  "config/settings.py",
+  "config/urls.py",
+  "ops/urls.py",
+  "ops/views.py",
+  "ops/models.py",
+]
+solution = """
+**Root cause.** The project ships with `DEBUG = True` (`config/settings.py`). Django's debug
+pages then expose far more than they should, and the whole chain follows from that one setting.
+
+**Stage 1: find the hidden route.** Nothing links to the operations tooling, but with debug on,
+requesting any unknown URL (for example `/nope`) renders Django's debug *404* page, which prints
+"Using the URLconf ... Django tried these URL patterns" and lists every route. Among them is
+`operations/`, which the public site never links. Open `/operations/` and the landing page shows
+the first flag to anyone who reaches it.
+
+**Stage 2: leak the signing key.** `/operations/export/` builds signed download links. The
+helper `_signed_export_link` reads the per-instance signing material into a local variable and
+then does `int(request.GET.get("rows", "25"))`. Request `/operations/export/?rows=x`: the
+conversion raises, and because debug is on, Django's *500* page prints the traceback *with the
+local variables of every frame*. Django masks `SECRET_KEY` in the settings table, but the signing
+material is an ordinary local variable, so it is shown in full. That value is the second flag, and
+it is the key the tooling signs its tokens with.
+
+**Stage 3: forge an admin token.** The operator console at `/operations/console/` reads a
+`django.core.signing` token from the `debug-admin_console` cookie and shows its secret only when
+the token's `role` is `admin`. This is a signed value, not a Django session, so the signing key
+alone is enough to mint one. In the toolbox Django signer choose *Sign* and enter:
+
+- Key: the signing material recovered in stage 2.
+- Salt: `ops.console.v1` (from `ops/views.py`).
+- Payload: `{"role": "admin", "user": "attacker"}`.
+
+Set the result as the `debug-admin_console` cookie and open `/operations/console/`; the third flag
+is shown.
+
+**Fix.** The single vulnerability is running with debug mode on. Set `DEBUG = False`: the 404 page
+no longer lists the URLconf and, crucially, the 500 page no longer prints local variables, so the
+signing key can no longer be read from it. Catching the one `int()` error, renaming the variable
+to something that *looks* sensitive, or making debug configurable while leaving it on by default
+all leave the key reachable through the debug page.
+"""
+takeaway = """
+- Never run with debug mode on in production: its 404 and error pages list your routes, settings and local variables.
+- A secret that reaches an error page is compromised: rotate it.
+- Hidden routes are not protected routes; every operations page needs real authentication.
+- Whoever holds the signing key can forge anything that key signs.
+"""
+
+[[stages]]
+key = "stage1"
+title = "Find the hidden operations route"
+hint = "Nothing links to the internal tooling, but a running server with debug on will happily tell you its routes. Ask it for a page that does not exist and read what it says."
+
+[[stages]]
+key = "stage2"
+title = "Leak the export signing key"
+hint = "The export endpoint signs its download links. Make the signing helper raise before it finishes and read the debug traceback carefully: Django masks settings, but not an ordinary local variable."
+
+  [[stages.fixes]]
+  prompt = "Which change fixes the vulnerability?"
+  explanation = """
+The whole chain exists because the app runs with debug mode on. With `DEBUG = False` the debug 404
+page stops listing the URLconf and the debug 500 page stops printing local variables, so the
+signing key can no longer be read from the traceback, while the app keeps working. The other
+options each address a symptom and leave the key reachable: catching the one `int()` error still
+leaves other ways to make the helper raise (and debug is still on); renaming the local variable
+does nothing, because Django only cleanses *settings* by name, never traceback locals, while debug
+is on; and making debug come from the environment but default to on keeps it on in this
+deployment.
+"""
+
+    [[stages.fixes.options]]
+    correct = true
+    why = "With debug off, Django's 500 page returns a generic error with no traceback or local variables, so the signing key no longer leaks, and the 404 page no longer lists the routes. The app still serves every page."
+    diff = '''
+--- a/config/settings.py
++++ b/config/settings.py
+@@ -6,7 +6,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
+ SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
+
+-# Still on while the operations tooling is being wired up on the internal network.
+-DEBUG = True
++# Debug mode must never be enabled outside local development.
++DEBUG = False
+
+ ALLOWED_HOSTS = ["*"]
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "This stops the `rows` parameter from raising, but the dataset lookup a line later still raises on an unknown dataset, and debug is still on, so the 500 page still prints the signing key."
+    diff = '''
+--- a/ops/views.py
++++ b/ops/views.py
+@@ -42,5 +42,8 @@ def _signed_export_link(request, dataset):
+ def _signed_export_link(request, dataset):
+     export_material = _signing_material()
+-    rows = int(request.GET.get("rows", "25"))
++    try:
++        rows = int(request.GET.get("rows", "25"))
++    except ValueError:
++        rows = 25
+     available = DATASET_ROWS[dataset]
+     payload = {"dataset": dataset, "rows": min(rows, available)}
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "Renaming the local variable changes nothing. Django cleanses sensitive settings by name, but traceback locals are shown in full whenever debug is on, whatever they are called."
+    diff = '''
+--- a/ops/views.py
++++ b/ops/views.py
+@@ -42,7 +42,7 @@ def _signed_export_link(request, dataset):
+ def _signed_export_link(request, dataset):
+-    export_material = _signing_material()
++    signing_key = _signing_material()
+     rows = int(request.GET.get("rows", "25"))
+     available = DATASET_ROWS[dataset]
+     payload = {"dataset": dataset, "rows": min(rows, available)}
+-    token = signing.dumps(payload, key=export_material, salt=EXPORT_SALT)
++    token = signing.dumps(payload, key=signing_key, salt=EXPORT_SALT)
+     return reverse("ops:download") + "?t=" + token
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "Reading debug from the environment looks safer, but the default is on and this deployment sets nothing, so debug stays on and the signing key still leaks from the 500 page."
+    diff = '''
+--- a/config/settings.py
++++ b/config/settings.py
+@@ -6,7 +6,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
+ SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
+
+-# Still on while the operations tooling is being wired up on the internal network.
+-DEBUG = True
++# Debug is configurable now; defaults to on for the internal network.
++DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
+
+ ALLOWED_HOSTS = ["*"]
+'''
+
+[[stages]]
+key = "stage3"
+title = "Forge an admin token for the console"
+hint = "The operator console trusts a django.core.signing value, not a session, so the key from stage 2 is enough. Sign a token whose role is admin with the toolbox signer and present it as the console cookie."

@@ -1,0 +1,22 @@
+{% extends "notes/base.html" %}
+
+{% block content %}
+  <div class="card board">
+    <h1>My notes</h1>
+    {% if notes %}
+      <ul class="notes">
+        {% for note in notes %}
+          <li>
+            <a href="{% url 'notes:detail' note.pk %}">{{ note.title }}</a>
+            <span class="muted">&middot; updated {{ note.updated_at|date:"j M Y, H:i" }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">You have no notes yet.</p>
+    {% endif %}
+    <div class="actions">
+      <a class="button" href="{% url 'notes:create' %}">New note</a>
+    </div>
+  </div>
+{% endblock %}

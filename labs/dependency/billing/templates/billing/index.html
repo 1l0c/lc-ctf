@@ -1,0 +1,31 @@
+{% extends "billing/base.html" %}
+
+{% block title %}Sign in · Billing portal{% endblock %}
+
+{% block content %}
+<div class="signin">
+ <div class="signin-form">
+  <h1>Billing portal</h1>
+  <p class="lead">Internal billing dashboard for the finance team. Please sign in.</p>
+
+  <div class="card">
+    {% if error %}<div class="msg error">{{ error }}</div>{% endif %}
+    <form method="post" action="{% url 'billing:login' %}">
+      {% csrf_token %}
+      <label for="id_username">Username</label>
+      <input type="text" name="username" id="id_username" autocomplete="username">
+      <label for="id_password">Password</label>
+      <input type="password" name="password" id="id_password" autocomplete="current-password">
+      <div class="actions">
+        <button class="button" type="submit">Sign in</button>
+      </div>
+    </form>
+    <div class="note">
+      Demo viewer account for the walkthrough —
+      username <code>viewer</code>, password <code>viewer-demo-2026</code>.
+    </div>
+  </div>
+ </div>
+ <div class="signin-art">{% include "billing/_art.html" %}</div>
+</div>
+{% endblock %}

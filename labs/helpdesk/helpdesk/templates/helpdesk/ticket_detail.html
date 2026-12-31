@@ -1,0 +1,26 @@
+{% extends "helpdesk/base.html" %}
+
+{% block title %}{{ ticket.subject }} - Helpdesk{% endblock %}
+
+{% block content %}
+  <h1>Ticket #{{ ticket.pk }}</h1>
+  <div class="card ticket is-{{ ticket.status }}">
+    <div class="ticket-meta">
+    <dl>
+      <dt>Subject</dt><dd>{{ ticket.subject }}</dd>
+      <dt>Requester</dt><dd>{{ ticket.requester.username }}</dd>
+      <dt>Status</dt><dd>{{ ticket.status }}</dd>
+    </dl>
+    </div>
+    <div class="ticket-thread">
+    <h2>Message</h2>
+    <div class="post">
+      <span class="avatar av-{{ ticket.requester.username|slice:":1"|lower }}" aria-hidden="true">{{ ticket.requester.username|slice:":2" }}</span>
+      <div class="ticket-body mono">{{ ticket.body }}</div>
+    </div>
+    </div>
+    <div class="actions">
+      <a href="{% url 'helpdesk:dashboard' %}">Back to your dashboard</a>
+    </div>
+  </div>
+{% endblock %}

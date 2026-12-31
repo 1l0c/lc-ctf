@@ -1,0 +1,37 @@
+{% extends "newsroom/base.html" %}
+
+{% block content %}
+  <h1>Share a link</h1>
+  <p class="lead">Paste a link to see the preview card colleagues will get when you share it in
+    the newsroom.</p>
+
+  <form method="get" action="{% url 'newsroom:index' %}">
+    <input type="url" name="url" value="{{ form.url.value|default:'' }}"
+           placeholder="https://..." required aria-label="Link">
+    <button class="button" type="submit">Preview</button>
+  </form>
+  {{ form.url.errors }}
+
+  {% if error %}
+    <div class="msg error">{{ error }}</div>
+  {% endif %}
+
+  {% if preview %}
+    <article class="card preview">
+      <div class="url">{{ preview.url }} &middot; {{ preview.status }} &middot; {{ preview.content_type }}</div>
+      <h2>{{ preview.title }}</h2>
+      <p>{{ preview.snippet|default:"(no text)" }}</p>
+    </article>
+  {% endif %}
+
+  {% if samples %}
+    <div class="card">
+      <p class="muted">Try it with one of our latest blog posts:</p>
+      <ul class="samples">
+        {% for link in samples %}
+          <li><a href="?url={{ link|urlencode:'' }}"><code>{{ link }}</code></a></li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+{% endblock %}

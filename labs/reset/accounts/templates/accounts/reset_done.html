@@ -1,0 +1,12 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}Reset confirmed - Employee portal{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <svg class="glyph ok" aria-hidden="true"><use href="#i-check"/></svg>
+    <h1>Reset confirmed</h1>
+    <p>The reset for <strong>{{ account.username }}</strong> is confirmed. Your temporary sign-in code:</p>
+    <div class="reward">{{ code }}</div>
+  </div>
+{% endblock %}

@@ -1,0 +1,177 @@
+slug = "notes"
+number = 2
+title = "Notes"
+category = "Access control"
+tag = "IDOR"
+difficulty = "easy"
+format = "guided"
+session1 = true
+lifetime_minutes = 15
+description = """
+A small notes app: sign in and keep private notes that only you can see. A demo account is
+shown on the sign-in page.
+
+The administrator keeps a note in the same app, and the flag is written in it. Read it.
+"""
+source = [
+  "notes/views.py",
+  "notes/urls.py",
+  "notes/models.py",
+  "notes/templates/notes/note_list.html",
+  "notes/templates/notes/note_detail.html",
+]
+solution = """
+**Where the input enters.** A note's page is `/notes/<pk>/`, routed to `note_detail`. The
+`pk` comes straight from the URL, so the person sending the request chooses it.
+
+**What is missing.** `note_list` filters correctly (`Note.objects.filter(owner=request.user)`),
+so your list only ever shows your own notes. `note_detail` is protected by `@login_required`,
+but then looks the note up with `get_object_or_404(Note, pk=pk)`: any signed-in user can
+open any note by its id. Signing in proves *who* you are; it does not decide *which objects*
+you may see. Hiding other people's notes from the list does not protect them either.
+
+**Exploit (browser only).**
+
+1. Sign in with the demo account from the sign-in page (`demo` / `demo-notes-2026`).
+2. Open one of your notes, for example *Welcome to Notes*: the address is `/notes/3/`, and
+   the page says *Note #3 · by demo*.
+3. Change the number in the address bar: `/notes/1/`, `/notes/2/`, ... Every note opens,
+   whoever owns it. `/notes/5/` is *Production break-glass access* by admin, and contains the
+   flag.
+
+**Fix.** Authorise every object access on the server, in the lookup itself:
+`get_object_or_404(Note, pk=pk, owner=request.user)` returns 404 for anyone else's note (the
+same answer as for a note that does not exist, so ids are not confirmed either). Write a test
+that signs in as one user and requests another user's note. Checking the `Referer` header,
+taking the owner from the request or showing an error message without stopping still lets
+the note through.
+"""
+takeaway = """
+- Check ownership on every object access: an ID in the URL proves nothing about who is asking.
+- Scope the query to the signed-in user (`filter(owner=request.user)`) instead of fetching by ID and checking later.
+- Write a test that requests another user's object and expects a 404.
+"""
+
+[[stages]]
+key = "main"
+title = "Read the admin's note"
+hint = "Your list only shows your own notes. Open one of them and look at the address bar: what decides which note you get?"
+
+  [[stages.questions]]
+  prompt = "Which view function returns a single note?"
+  answer_type = "identifier"
+  answers = ["note_detail"]
+  format_hint = "A Python function name"
+  hint = "notes/urls.py maps the note address to its view."
+
+  [[stages.questions]]
+  prompt = "That view looks the note up by pk only. Which Note field should also be part of the lookup?"
+  answer_type = "identifier"
+  answers = ["owner", "owner_id"]
+  format_hint = "A model field name"
+  hint = "Compare with the list view: how does it keep to the signed-in user's notes?"
+
+  [[stages.questions]]
+  prompt = "What is the ID of the admin's note?"
+  answer_type = "number"
+  answers = ["5"]
+  format_hint = "A number"
+  hint = "Note IDs are numbers in the address; look at how your own notes are numbered."
+
+  [[stages.fixes]]
+  prompt = "Which change fixes the vulnerability?"
+  explanation = """
+`@login_required` answers "is somebody signed in?", not "may this user see this note?". The
+object must be authorised on the server, using only what the server knows: the signed-in
+user from the session. Putting `owner=request.user` into the lookup means another user's note
+is simply not found. The other options either trust something the client sends (the
+`Referer` header, an `owner` parameter) or detect the problem and then show the note anyway.
+"""
+
+    [[stages.fixes.options]]
+    correct = true
+    why = "The lookup now only matches notes owned by the signed-in user, taken from the session. Any other id returns 404, exactly like a note that does not exist."
+    diff = '''
+--- a/notes/views.py
++++ b/notes/views.py
+@@ -14,7 +14,7 @@
+ 
+ @login_required
+ def note_detail(request, pk):
+-    note = get_object_or_404(Note, pk=pk)
++    note = get_object_or_404(Note, pk=pk, owner=request.user)
+     return render(request, "notes/note_detail.html", {"note": note})
+ 
+ 
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "The `Referer` header is sent by the client. Editing a link on the notes list in the developer tools and clicking it (or sending the header by hand) passes the check, and the lookup still ignores the owner."
+    diff = '''
+--- a/notes/views.py
++++ b/notes/views.py
+@@ -1,5 +1,6 @@
+ from django.contrib import messages
+ from django.contrib.auth.decorators import login_required
++from django.http import Http404
+ from django.shortcuts import get_object_or_404, redirect, render
+ 
+ from .forms import NoteForm
+@@ -14,6 +15,10 @@
+ 
+ @login_required
+ def note_detail(request, pk):
++    # Notes may only be opened from the app itself, not by typing ids into the address bar.
++    referer = request.headers.get("Referer", "")
++    if not referer.startswith(request.build_absolute_uri("/")):
++        raise Http404("Note not found")
+     note = get_object_or_404(Note, pk=pk)
+     return render(request, "notes/note_detail.html", {"note": note})
+ 
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "The view notices that the note belongs to someone else, adds an error message, and then renders the note anyway. Detecting a problem is not enough: the view must stop (return a 404 or 403) before using the object."
+    diff = '''
+--- a/notes/views.py
++++ b/notes/views.py
+@@ -15,6 +15,8 @@
+ @login_required
+ def note_detail(request, pk):
+     note = get_object_or_404(Note, pk=pk)
++    if note.owner != request.user:
++        messages.error(request, "You do not have permission to view this note.")
+     return render(request, "notes/note_detail.html", {"note": note})
+ 
+ 
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "The owner now comes from the `owner` query parameter, which the visitor controls. Opening `/notes/5/?owner=1` (the admin's user id) matches the admin's note. The owner must come from the session (`request.user`), not from the request."
+    diff = '''
+--- a/notes/templates/notes/note_list.html
++++ b/notes/templates/notes/note_list.html
+@@ -7,7 +7,7 @@
+       <ul class="notes">
+         {% for note in notes %}
+           <li>
+-            <a href="{% url 'notes:detail' note.pk %}">{{ note.title }}</a>
++            <a href="{% url 'notes:detail' note.pk %}?owner={{ note.owner_id }}">{{ note.title }}</a>
+             <span class="muted">&middot; updated {{ note.updated_at|date:"j M Y, H:i" }}</span>
+           </li>
+         {% endfor %}
+--- a/notes/views.py
++++ b/notes/views.py
+@@ -14,7 +14,7 @@
+ 
+ @login_required
+ def note_detail(request, pk):
+-    note = get_object_or_404(Note, pk=pk)
++    note = get_object_or_404(Note, pk=pk, owner_id=request.GET.get("owner"))
+     return render(request, "notes/note_detail.html", {"note": note})
+ 
+ 
+'''

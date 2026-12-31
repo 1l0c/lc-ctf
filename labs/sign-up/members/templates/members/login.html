@@ -1,0 +1,23 @@
+{% extends "members/base.html" %}
+
+{% block title %}Sign in - Lunch talks{% endblock %}
+
+{% block content %}
+  <div class="card narrow">
+    <h1>Sign in</h1>
+    {% if form.non_field_errors %}
+      <div class="msg error">Your username and password did not match. Please try again.</div>
+    {% endif %}
+    <form method="post" action="{% url 'members:login' %}">
+      {% csrf_token %}
+      <label for="{{ form.username.id_for_label }}">Username</label>
+      {{ form.username }}
+      <label for="{{ form.password.id_for_label }}">Password</label>
+      {{ form.password }}
+      <div class="actions">
+        <button class="button" type="submit">Sign in</button>
+        <a href="{% url 'members:signup' %}">Create an account</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

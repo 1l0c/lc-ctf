@@ -1,0 +1,90 @@
+slug = "chained-demo"
+number = 23
+title = "Helpdesk"
+category = "Chains"
+tag = "Several bugs"
+difficulty = "hard"
+format = "chained"
+session1 = false
+lifetime_minutes = 30
+description = """A helpdesk with several problems."""
+source = ["app/views.py", "app/urls.py"]
+solution = """Log, IDOR, mass assignment."""
+
+[[stages]]
+key = "log"
+title = "Read the log"
+hint = "Who logs reset tokens?"
+
+  [[stages.fixes]]
+  prompt = "Which change keeps tokens out of the log?"
+  explanation = "Never log secrets."
+
+    [[stages.fixes.options]]
+    diff = "-log(token)"
+    correct = true
+    why = "Removes the secret from the log."
+
+    [[stages.fixes.options]]
+    diff = "+log(token[:4])"
+    correct = false
+    why = "Still leaks part of it."
+
+    [[stages.fixes.options]]
+    diff = "+log(base64(token))"
+    correct = false
+    why = "Encoding is not protection."
+
+    [[stages.fixes.options]]
+    diff = "+log.level = DEBUG"
+    correct = false
+    why = "Makes it worse."
+
+[[stages]]
+key = "idor"
+title = "Read a staff ticket"
+hint = "Ticket ids are sequential."
+
+[[stages]]
+key = "admin"
+title = "Become admin"
+hint = "What does the profile form accept?"
+
+[[commits]]
+hash = "9f3c2ab"
+author = "Dana Reyes <dana@shop.test>"
+date = "2026-03-02T09:14:00Z"
+message = "Load the signing key from settings"
+diff = '''--- a/app/views.py
++++ b/app/views.py
+@@ -1,3 +1,3 @@
+ import logging
+-KEY = "dev-key"
++KEY = settings.SIGNING_KEY
+ log = logging.getLogger(__name__)
+'''
+
+[[commits]]
+hash = "1b2c3d4e5f60718293a4b5c6d7e8f90123456789"
+author = "Sam Ito <sam@shop.test>"
+date = "2026-02-27T16:40:05Z"
+message = """Initial import
+
+Helpdesk prototype."""
+diff = '''--- /dev/null
++++ b/app/urls.py
+@@ -0,0 +1 @@
++urlpatterns = []
+'''
+
+[[advisories]]
+id = "ACME-2026-0007"
+package = "acme-auth"
+severity = "high"
+affected = "<1.4.2"
+fixed = "1.4.2"
+title = "Authentication bypass in token check"
+published = "2026-02-10"
+body = """A crafted token skips the **signature** check.
+
+Upgrade to 1.4.2."""

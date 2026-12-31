@@ -1,0 +1,11 @@
+# Keep lab answers and test scaffolding out of the image.
+lab.toml
+solve.py
+compose.yml
+tests
+# Build artifacts that may exist locally; the image builds the SPA itself.
+frontend/node_modules
+frontend/.nuxt
+frontend/.output
+**/__pycache__
+**/*.pyc

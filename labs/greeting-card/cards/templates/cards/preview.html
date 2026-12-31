@@ -1,0 +1,41 @@
+{% extends "cards/base.html" %}
+
+{% block title %}Greeting cards{% endblock %}
+
+{% block content %}
+<div class="studio{% if card %} has-card{% endif %}">
+  <div class="intro">
+  <h1>Greeting card studio</h1>
+  <p class="lead">Write a card and preview how it will look before you send it.</p>
+  </div>
+
+  {% if error %}<div class="msg error">{{ error }}</div>{% endif %}
+
+  <div class="stage">
+  {% if card %}
+    <div class="sheet">
+    <div class="greeting">
+      <svg class="spray" viewBox="0 0 260 84" aria-hidden="true"><use href="#gc-spray"/></svg>
+      <p class="to">Dear {{ card.recipient }},</p>
+      <div class="body">{{ card.body|safe }}</div>
+      <p class="sign">With thanks, the Rewards Team</p>
+    </div>
+    </div>
+  {% else %}
+    {% include "cards/_envelope.html" %}
+  {% endif %}
+  </div>
+
+  <div class="card composer">
+    <form method="post" action="{% url 'cards:preview' %}">
+      {% csrf_token %}
+      <label for="{{ form.recipient.id_for_label }}">Recipient</label>
+      {{ form.recipient }}
+      <label for="{{ form.message.id_for_label }}">Message</label>
+      {{ form.message }}
+      <p class="help">{{ form.message.help_text }}</p>
+      <button class="button" type="submit">Preview card</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

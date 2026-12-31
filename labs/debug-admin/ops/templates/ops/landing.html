@@ -1,0 +1,28 @@
+{% extends "ops/base.html" %}
+
+{% block title %}Operations · Operations tooling{% endblock %}
+
+{% block head %}{% include "ops/_ops_style.html" %}{% endblock %}
+{% block nav %}{% include "ops/_nav.html" with on="landing" %}{% endblock %}
+
+{% block content %}
+  <h1>Operations</h1>
+  <p class="lead">Internal landing page for the operations team.</p>
+
+  <div class="card">
+    <div class="card-head">
+      <svg class="ico" aria-hidden="true"><use href="#i-notice"/></svg>
+      <h2>Operations notice</h2>
+    </div>
+    <p class="muted">Access notice for anyone who reaches this page:</p>
+    <span class="secret">{{ notice }}</span>
+  </div>
+
+  <div class="group">
+    <h2>Tools</h2>
+    <ul class="plain links">
+      <li class="to-export"><a href="{% url 'ops:export' %}">Data export</a> — download signed dataset extracts.</li>
+      <li class="to-console"><a href="{% url 'ops:console' %}">Operator console</a> — restricted to administrators.</li>
+    </ul>
+  </div>
+{% endblock %}

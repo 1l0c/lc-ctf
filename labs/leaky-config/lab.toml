@@ -1,0 +1,208 @@
+slug = "leaky-config"
+number = 8
+title = "Leaky config"
+category = "Secrets, cryptography and configuration"
+tag = "Leaked signing key"
+difficulty = "hard"
+format = "guided"
+session1 = false
+lifetime_minutes = 15
+description = """
+The operations portal is an internal status dashboard. After you sign in, the portal stores who
+you are in a tamper-proof signed cookie and reads it back on every request; administrators see a
+page of operations secrets that ordinary analysts do not.
+
+A demo analyst account is printed on the sign-in page. The flag is one of the operations secrets.
+Reach it.
+
+A commit viewer is available in the toolbox for this lab.
+"""
+source = [
+  "portal/views.py",
+  "portal/urls.py",
+  "portal/models.py",
+  "portal/templates/portal/console.html",
+]
+solution = """
+**Where the input enters.** After sign-in, `login` packs the account into a signed cookie with
+`signing.dumps({"username": ..., "role": ...}, salt="portal.access")` and sends it as
+`leaky-config_token`. Every request reads it back in `read_token` with `signing.loads`, and the
+`console` view shows the operations secrets only when the token's `role` is `admin`. The cookie
+is `django.core.signing` with the defaults: JSON payload, `TimestampSigner`, HMAC-SHA256.
+
+**What is trusted.** The cookie is safe *only while the signing key is secret*. Sign in as the
+analyst and look at `leaky-config_token` in the developer tools: the first dot-separated part is
+URL-safe Base64 of `{"username": "analyst", "role": "analyst"}`. If you knew `SECRET_KEY`, you
+could mint your own token with `role` set to `admin`.
+
+**Recovering the key.** `DEBUG = True` is on, so requesting a URL that does not exist shows Django's debug page,
+but it masks `SECRET_KEY`, so that is a dead end. The key leaks a different way: it was committed
+to the repository and only "removed" in a later commit. Open the commit viewer for this lab
+(`/toolbox/commit-viewer?lab=leaky-config`). The latest commit, "Stop committing the signing key",
+shows the exact key on its removed (`-`) line, and it was never rotated, so the running portal
+still uses it.
+
+**Forging the token.** Open the Django signer tool (`/toolbox/django-signer`), choose *Sign*, and
+enter:
+
+- Key: the recovered `SECRET_KEY`.
+- Salt: `portal.access` (from `read_token`).
+- Payload: `{"username": "admin", "role": "admin"}`.
+
+Copy the token it produces, replace the value of the `leaky-config_token` cookie with it in the
+developer tools (Application → Cookies), and reload `/console/`. The operations secrets, including
+the flag, are now shown.
+
+**Fix.** Treat a leaked key as compromised: take `SECRET_KEY` out of the source and its history and
+supply a *new* secret at deploy time (environment variable or a secret manager). Turning off
+`DEBUG`, adding a token expiry or tightening the cookie flags all leave the real problem in place:
+anyone with the committed key can still sign a token the server will trust.
+"""
+takeaway = """
+- A secret committed to git stays in the history after it is "removed": rotate it, do not just delete the line.
+- Keep secrets in the environment or a vault, never in the repository.
+- Turn debug mode off in production: its error pages describe your application to whoever triggers them.
+- Whoever holds the signing key can forge anything that key signs.
+"""
+
+[[stages]]
+key = "main"
+title = "Read the operations secrets"
+hint = "The portal trusts the cookie because it is signed, not because it checked a password. If you had the signing key you could mint your own token. Where does a signing key end up by accident?"
+
+  [[stages.questions]]
+  prompt = "Which django.core.signing function checks the access-token cookie and decodes it?"
+  answer_type = "identifier"
+  answers = ["loads"]
+  format_hint = "A function name"
+  hint = "Look inside read_token() in portal/views.py: which signing function does it call on the cookie value?"
+
+  [[stages.questions]]
+  prompt = "Which field inside the token must equal admin for the console to show the operations secrets?"
+  answer_type = "identifier"
+  answers = ["role"]
+  format_hint = "A field name"
+  hint = "Look at what the console view checks on the decoded token."
+
+  [[stages.questions]]
+  prompt = "After signing in with the demo analyst account, what is the role value inside your access-token cookie?"
+  answer_type = "text"
+  answers = ["analyst"]
+  format_hint = "A single word"
+  hint = "Decode the first dot-separated part of the leaky-config_token cookie as Base64; it is a small JSON object."
+
+  [[stages.fixes]]
+  prompt = "Which change fixes the vulnerability?"
+  explanation = """
+The cookie is only as trustworthy as the signing key. The key was committed to git and is still
+in the history, so it must be treated as public: the fix is to supply a fresh secret at deploy
+time and keep it out of the source entirely. The other options harden around the edges, but a
+request carrying a token signed with the committed key is still accepted.
+"""
+
+    [[stages.fixes.options]]
+    correct = true
+    why = "The key is no longer in the source or its history; the server reads a secret supplied at deploy time, so a token forged with the old committed key no longer verifies. (The leaked key must be treated as burned and replaced with a new one.)"
+    diff = '''
+--- a/config/settings.py
++++ b/config/settings.py
+@@ -3,8 +3,8 @@ from pathlib import Path
+
+ BASE_DIR = Path(__file__).resolve().parent.parent
+
+-# Generated with `django-admin startproject` when the portal was first set up.
+-SECRET_KEY = "django-insecure-g!7w2p@q9z$0k3n5m8b1v4c6r2t7y1h4j9l3d6f8s0a5x2e7"
++# Supplied at deploy time; never committed to the repository.
++SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
+
+ # Kept on while the operations portal is still being wired up on the internal network.
+ DEBUG = True
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "Turning off debug is good practice, but the debug page already masked the key. The key leaked through git history, not the debug page, so the forged token still works."
+    diff = '''
+--- a/config/settings.py
++++ b/config/settings.py
+@@ -6,7 +6,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
+ # Generated with `django-admin startproject` when the portal was first set up.
+ SECRET_KEY = "django-insecure-g!7w2p@q9z$0k3n5m8b1v4c6r2t7y1h4j9l3d6f8s0a5x2e7"
+
+-# Kept on while the operations portal is still being wired up on the internal network.
+-DEBUG = True
++# Debug must never be on in production.
++DEBUG = False
+
+ ALLOWED_HOSTS = ["*"]
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "Rejecting old tokens does not help: a forged token carries a fresh timestamp, so it is well within any age limit and still verifies against the leaked key."
+    diff = '''
+--- a/portal/views.py
++++ b/portal/views.py
+@@ -22,7 +22,7 @@ def read_token(request):
+     if not raw:
+         return None
+     try:
+-        return signing.loads(raw, salt=TOKEN_SALT)
++        return signing.loads(raw, salt=TOKEN_SALT, max_age=86400)
+     except signing.BadSignature:
+         return None
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "Cookie flags control how a browser stores and sends the cookie. They do nothing against someone who crafts the request by hand with a token signed using the leaked key."
+    diff = '''
+--- a/portal/views.py
++++ b/portal/views.py
+@@ -36,7 +36,8 @@ def login(request):
+         return render(request, "portal/index.html", {"error": "Unknown username or password."})
+
+     response = redirect("portal:console")
+-    response.set_cookie(TOKEN_COOKIE, issue_token(account), httponly=True, samesite="Lax")
++    response.set_cookie(TOKEN_COOKIE, issue_token(account), httponly=True,
++                        secure=True, samesite="Strict")
+     return response
+'''
+
+[[commits]]
+hash = "a7c1f903e5d2"
+author = "Priya Nandakumar <priya@opsportal.test>"
+date = "2026-09-28T14:22:10Z"
+message = "Stop committing the signing key; read it from the environment"
+diff = '''
+--- a/config/settings.py
++++ b/config/settings.py
+@@ -4,7 +4,8 @@ from pathlib import Path
+
+ BASE_DIR = Path(__file__).resolve().parent.parent
+
+-# Generated with `django-admin startproject` when the portal was first set up.
+-SECRET_KEY = "django-insecure-g!7w2p@q9z$0k3n5m8b1v4c6r2t7y1h4j9l3d6f8s0a5x2e7"
++# Read the signing key from the environment instead of hard-coding it here.
++SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
+'''
+
+[[commits]]
+hash = "4e2b8d17"
+author = "Marc Olsson <marc@opsportal.test>"
+date = "2026-08-11T09:05:44Z"
+message = "Initial operations portal"
+diff = '''
+--- /dev/null
++++ b/config/settings.py
+@@ -0,0 +1,9 @@
++import os
++from pathlib import Path
++
++BASE_DIR = Path(__file__).resolve().parent.parent
++
++# Generated with `django-admin startproject` when the portal was first set up.
++SECRET_KEY = "django-insecure-g!7w2p@q9z$0k3n5m8b1v4c6r2t7y1h4j9l3d6f8s0a5x2e7"
++
++DEBUG = True
+'''

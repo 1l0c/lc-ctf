@@ -1,0 +1,568 @@
+{
+  "app": {
+    "title": "L&C CTF"
+  },
+  "appBar": {
+    "toggleMenu": "Toggle navigation",
+    "points": "{points} pts",
+    "facilitator": "Facilitator"
+  },
+  "session": {
+    "pending": "Waiting to start",
+    "startsIn": "Starts in {time}",
+    "left": "{time} left",
+    "paused": "Paused · {time}",
+    "ended": "Session ended",
+    "noLimit": "No time limit"
+  },
+  "nav": {
+    "label": "Main navigation",
+    "sections": {
+      "challenge": "Challenge",
+      "tools": "Tools",
+      "facilitator": "Facilitator"
+    },
+    "labs": "Labs",
+    "leaderboard": "Leaderboard",
+    "toolbox": "Toolbox",
+    "control": "Control",
+    "joinCode": "Join code:"
+  },
+  "difficulty": {
+    "easy": "Easy",
+    "medium": "Medium",
+    "hard": "Hard",
+    "insane": "Insane"
+  },
+  "format": {
+    "guided": "Guided",
+    "chained": "Chained"
+  },
+  "common": {
+    "cancel": "Cancel",
+    "ok": "OK",
+    "now": "Now",
+    "hour": "Hour",
+    "minute": "Minute",
+    "retry": "Retry",
+    "copy": "Copy",
+    "copied": "Copied"
+  },
+  "errors": {
+    "generic": "That did not go through. Try again, and tell the facilitator if it keeps failing.",
+    "network": "Could not reach the server. Check your connection and try again.",
+    "connection": "The platform cannot be reached right now. Data on this page may be out of date."
+  },
+  "labs": {
+    "title": "Labs",
+    "subtitle": "Read the source, exploit your own instance, then pick the fix.",
+    "solved": "Solved",
+    "finished": "No tasks left",
+    "solves": "no solves | {count} solve | {count} solves",
+    "ofPoints": "of {total} pts",
+    "instanceLive": "Your instance of this lab is running",
+    "tasks": "{done}/{total} tasks",
+    "metrics": {
+      "score": "Score",
+      "rank": "Rank",
+      "rankFrozen": "Frozen until the end",
+      "solved": "Labs solved",
+      "timeLeft": "Time left",
+      "teams": "no teams | of {count} team | of {count} teams"
+    },
+    "eventState": {
+      "PENDING": "Session not started",
+      "RUNNING": "Session running",
+      "PAUSED": "Session paused",
+      "ENDED": "Session ended"
+    },
+    "staffNoTeam": "You are signed in as a facilitator without a team. You can open any lab and start a test instance, but answers need a team.",
+    "pausedAlert": "The session is paused. Answers and instances are on hold until it resumes.",
+    "endedAlert": "The session has ended and the scoreboard is frozen. You can still read the labs and solutions.",
+    "loadErrorTitle": "Labs could not be loaded",
+    "loadErrorText": "The server did not answer. This page will try again automatically.",
+    "waitingTitle": "Waiting for the session to start",
+    "waitingText": "The labs appear here as soon as the facilitator starts the session. Keep this page open.",
+    "waitingScheduledText": "The labs appear here when the countdown reaches zero. Keep this page open.",
+    "startsIn": "Starts in",
+    "startsAt": "on {at}",
+    "emptyTitle": "No labs are open",
+    "emptyText": "The facilitator has not opened any lab yet. Keep this page open: labs appear here when one opens."
+  },
+  "lab": {
+    "title": "Lab",
+    "back": "All labs",
+    "notFoundTitle": "Lab not available",
+    "notFoundText": "This lab does not exist or is not open in this session.",
+    "loadErrorTitle": "The lab could not be loaded",
+    "loadErrorText": "The server did not answer. Try again in a moment.",
+    "yourPoints": "Your points",
+    "noTeam": "Join a team to start instances and submit answers.",
+    "testing": "Facilitator test mode: you can start this lab at any time, even when it or the session is closed. Nothing here counts for a team.",
+    "eventClosed": "The session is not running, so answers and instances are not accepted right now.",
+    "description": "Description",
+    "solution": "Solution",
+    "solutionParts": {
+      "questions": "Questions",
+      "exploit": "Exploit",
+      "fix": "Fix",
+      "takeaway": "Takeaways"
+    },
+    "openSolution": {
+      "help": "Stuck? Your team can open the solution, but then it gets 0 points for this lab.",
+      "button": "Show solution",
+      "confirmTitle": "Show the solution?",
+      "warning": "Your whole team gets 0 points for this lab.",
+      "lose": "You lose the {points} point you have on it. | You lose the {points} points you have on it.",
+      "final": "Later answers on this lab earn nothing, and it does not count as solved on the leaderboard. This cannot be undone.",
+      "confirm": "Show solution",
+      "opened": "Your team opened the solution, so this lab is worth 0 points to you. You can still finish it for practice."
+    },
+    "source": {
+      "title": "Source code",
+      "files": "Source files",
+      "emptyTitle": "No source files",
+      "emptyText": "This lab does not publish any source files."
+    },
+    "material": {
+      "title": "Lab material",
+      "commits": "Commit history ({count})",
+      "advisories": "Advisories ({count})"
+    }
+  },
+  "instance": {
+    "title": "Your instance",
+    "testTitle": "Test instance",
+    "status": {
+      "running": "Running",
+      "starting": "Starting",
+      "stopped": "Stopped"
+    },
+    "pending": {
+      "start": "Starting",
+      "extend": "Extending",
+      "restart": "Restarting",
+      "stop": "Stopping"
+    },
+    "errors": {
+      "instance_limit": "Your team has reached its instance limit. Stop one instance to start another.",
+      "cooldown": "Please wait a few seconds before restarting again.",
+      "event_not_running": "The session is not running. You can start instances again when it resumes.",
+      "no_team": "Join a team to start an instance.",
+      "lab_disabled": "This lab is closed. Ask the facilitator to open it.",
+      "spawner_error": "The instance could not be started. Try again or ask the facilitator.",
+      "network": "Could not reach the server. Check your connection and try again."
+    },
+    "stoppedText": "Start your own copy of this lab.",
+    "limit": {
+      "title": "Instance limit reached",
+      "sub": "{count} of {count} running",
+      "choose": "Choose the instance to stop",
+      "stop": "Stop",
+      "start": "Start",
+      "confirm": "Start"
+    },
+    "start": "Start instance",
+    "startingText": "Your instance is starting; this takes a few seconds.",
+    "expiresIn": "Expires in {time}",
+    "expiryWarning": "Extend it now to keep your progress.",
+    "extend": "Extend +10 min",
+    "restart": "Restart",
+    "restartCooldown": "Restart ({seconds}s)",
+    "stop": "Stop"
+  },
+  "stage": {
+    "chainedTitle": "Stage {n}: {title}",
+    "captured": "Flag captured",
+    "tasks": "Tasks",
+    "solvers": "Solved by",
+    "noSolvers": "No team has solved this yet. Be the first.",
+    "solversFrozen": "The leaderboard is frozen: other teams' new solves appear when the session ends.",
+    "you": "Your team"
+  },
+  "task": {
+    "question": "Question {n}",
+    "flag": "Flag",
+    "fix": "Fix",
+    "fixN": "Fix {n}",
+    "points": "{points} pts",
+    "done": "Done",
+    "closed": "No attempts left",
+    "captured": "Captured",
+    "answerPlaceholder": "Your answer",
+    "flagPlaceholder": "FLAG{'{'}…{'}'}",
+    "flagPrompt": "Submit the flag you found on your instance.",
+    "submit": "Submit",
+    "correct": "Correct, +{points} pts.",
+    "incorrect": "Not correct. Check the format hint and try again.",
+    "cooldown": "Too many attempts. Try again in {time}.",
+    "answered": "Answered",
+    "attemptsLeft": "No attempts left | {count} attempt left | {count} attempts left",
+    "noAttemptsLeft": "No attempts left for this question: three wrong answers were given."
+  },
+  "fix": {
+    "locked": "Capture this stage's flag to unlock the fix question.",
+    "oneAttempt": "One attempt only. Read all four changes before you submit; you cannot change your answer.",
+    "option": "Option {letter}",
+    "submit": "Submit fix",
+    "pick": "Pick one option first.",
+    "confirmTitle": "Submit this fix?",
+    "confirmText": "You are submitting option {letter}. You have a single attempt and cannot change it afterwards.",
+    "confirm": "Submit fix",
+    "correct": "Correct: this change fixes the vulnerability.",
+    "incorrect": "Not the right fix. The explanation below shows why.",
+    "correctOption": "Correct fix",
+    "yourChoice": "Your choice"
+  },
+  "hint": {
+    "button": "Hint (−{cost} pts)",
+    "confirmTitle": "Take the hint?",
+    "confirmText": "The hint costs {cost} points and cannot be undone. Hints also count against your team in a tie-break.",
+    "confirm": "Take hint (−{cost} pts)"
+  },
+  "join": {
+    "title": "Join the CTF",
+    "subtitle": "Join your teammates with their code, or create a new team.",
+    "createTitle": "Create a team",
+    "createText": "You get a join code to share with your teammates.",
+    "nameLabel": "Team name",
+    "createButton": "Create team",
+    "joinTitle": "Join a team",
+    "joinText": "Enter the code a teammate shared with you.",
+    "codeInputLabel": "Join code",
+    "joinButton": "Join team",
+    "noTeamYet": "No team yet?",
+    "haveCode": "Already have a code?",
+    "createdTitle": "Team created",
+    "memberTitle": "Your team",
+    "codeLabel": "Join code",
+    "codeHelp": "Share this code with your teammates so they can join from their own browser.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "goToLabs": "Go to the labs",
+    "errors": {
+      "nameRequired": "Enter a team name.",
+      "nameTooLong": "Use at most {max} characters."
+    }
+  },
+  "leaderboard": {
+    "title": "Leaderboard",
+    "subtitle": "Live ranking of every team, refreshed every few seconds.",
+    "subtitleFrozen": "Ranking of every team.",
+    "projector": "Projector view",
+    "exitProjector": "Exit projector view",
+    "frozen": "The session has ended and the scoreboard is frozen: these are the final results.",
+    "frozenLive": "The leaderboard is frozen since {at}. Keep going: your points still count, and the final ranking appears when the session ends.",
+    "loadErrorTitle": "The leaderboard could not be loaded",
+    "loadErrorText": "The server did not answer. This page will try again automatically.",
+    "ranking": "Ranking",
+    "emptyTitle": "No teams yet",
+    "emptyText": "Teams appear here as soon as they register.",
+    "tieBreak": "Ties go to the team whose last flag came first, then to the team with fewer hints.",
+    "columns": {
+      "rank": "Rank",
+      "team": "Team",
+      "score": "Score",
+      "flags": "Flags",
+      "fixes": "Fixes",
+      "hints": "Hints",
+      "lastFlag": "Last flag"
+    },
+    "you": "Your team"
+  },
+  "toolbox": {
+    "title": "Toolbox",
+    "subtitle": "Helpers that run entirely in your browser. Nothing you type here is sent to the server.",
+    "encode": "Encode",
+    "decode": "Decode",
+    "textInput": "Text",
+    "output": "Result",
+    "allTools": "All tools",
+    "notFoundTitle": "Tool not found",
+    "notFoundText": "There is no tool at this address.",
+    "base64": {
+      "title": "Base64",
+      "description": "Encode text as Base64 or decode it back. UTF-8 safe; accepts the URL-safe alphabet and missing padding, as in JWTs.",
+      "urlSafe": "URL-safe, no padding",
+      "input": "Base64",
+      "decodeHelp": "Whitespace is ignored; - and _ are read as + and /; padding is optional.",
+      "binary": "Not UTF-8 text: showing the {count} bytes as hex.",
+      "badChar": "Not valid Base64: unexpected character at position {position}.",
+      "badLength": "Not valid Base64: the length does not fit (a character is missing or extra)."
+    },
+    "url": {
+      "title": "URL encoding",
+      "description": "Percent-encode text for a URL or form field, or decode %XX escapes.",
+      "plus": "Space as +",
+      "badEscape": "Not valid URL encoding: a % escape is malformed or is not UTF-8."
+    },
+    "hash": {
+      "title": "Hashes",
+      "description": "MD5, SHA-1 and SHA-256 of a text, as hex.",
+      "help": "Hashes the UTF-8 bytes of the text exactly as typed, including spaces and line breaks."
+    },
+    "json": {
+      "title": "JSON formatter",
+      "description": "Pretty-print or minify JSON, and find syntax errors.",
+      "indent": "{n} spaces",
+      "minify": "Minify",
+      "input": "JSON",
+      "invalid": "Not valid JSON: {message}"
+    },
+    "timestamp": {
+      "title": "Unix timestamp",
+      "description": "Convert between Unix timestamps and dates.",
+      "input": "Timestamp or date",
+      "now": "Now",
+      "help": "A Unix timestamp in seconds or milliseconds, or a date such as 2026-11-12T09:30:00Z.",
+      "invalid": "Not a timestamp or a date this tool understands.",
+      "seconds": "Unix seconds",
+      "milliseconds": "Unix milliseconds",
+      "utc": "UTC (ISO 8601)",
+      "local": "Your local time",
+      "readAsMs": "Read as milliseconds (13 digits or more)."
+    },
+    "labDataSubtitle": "Material that comes with the labs open to you in this session.",
+    "labMaterial": {
+      "lab": "Lab",
+      "loadError": "The lab material could not be loaded. Try again in a moment."
+    },
+    "djangoSigner": {
+      "title": "Django signer",
+      "description": "Sign a JSON payload exactly as django.core.signing.dumps() does, or read and verify a signed token.",
+      "sign": "Sign",
+      "verify": "Verify",
+      "key": "Key (SECRET_KEY or the key passed to dumps)",
+      "salt": "Salt",
+      "saltHelp": "The default salt is django.core.signing. An empty salt makes Django use django.core.signing.TimestampSigner.",
+      "payload": "Payload (JSON)",
+      "timestamp": "Timestamp (Unix seconds)",
+      "now": "Now",
+      "signHelp": "TimestampSigner with HMAC-SHA256, JSON without spaces, no compression: the defaults of dumps().",
+      "token": "Signed token",
+      "serialized": "Serialised payload",
+      "serializedNote": "What Django's JSONSerializer writes before Base64 encoding.",
+      "keyRequired": "Enter the key to sign with.",
+      "badTimestamp": "The timestamp must be a whole number of seconds.",
+      "invalidJson": "Not valid JSON: {message} (character {position}).",
+      "signFailed": "The payload could not be signed.",
+      "tokenInput": "Signed token",
+      "signatureValid": "Signature valid for this key and salt",
+      "signatureInvalid": "Signature does not match this key and salt",
+      "noKey": "Enter the key to check the signature",
+      "payloadOutput": "Payload",
+      "formatted": "Payload, formatted",
+      "compressed": "The token was compressed (it starts with a dot).",
+      "inflateFailed": "The payload is compressed and could not be decompressed in this browser.",
+      "timestampOutput": "Signed at (Unix seconds)",
+      "errors": {
+        "noSeparator": "Not a signed token: there is no colon before a signature.",
+        "noTimestamp": "Not a TimestampSigner token: there is no timestamp before the signature.",
+        "badTimestamp": "The timestamp part is not base62.",
+        "badBase64": "The payload part is not URL-safe Base64."
+      }
+    },
+    "commitViewer": {
+      "title": "Commit viewer",
+      "description": "Browse the commit history that comes with a lab, with each change as a diff.",
+      "noLabsTitle": "No commit history available",
+      "noLabsText": "None of the labs open to you comes with commits. Labs that do link here from their page.",
+      "unknownLab": "No commit history for “{slug}”: showing another lab instead.",
+      "empty": "This lab has no commits."
+    },
+    "advisoryViewer": {
+      "title": "Advisory viewer",
+      "description": "Read the security advisories that come with a lab: package, affected and fixed versions, details.",
+      "noLabsTitle": "No advisories available",
+      "noLabsText": "None of the labs open to you comes with advisories. Labs that do link here from their page.",
+      "unknownLab": "No advisories for “{slug}”: showing another lab instead.",
+      "empty": "This lab has no advisories.",
+      "package": "Package",
+      "affected": "Affected",
+      "fixed": "Fixed in",
+      "published": "Published"
+    }
+  },
+  "control": {
+    "title": "Control",
+    "subtitle": "Run the session: timer, labs, teams, instances and answers.",
+    "admin": "Django admin",
+    "notFoundTitle": "Page not found",
+    "notFoundText": "There is no Control page at this address.",
+    "actions": "Actions",
+    "loadErrorTitle": "The control data could not be loaded",
+    "loadErrorText": "The server did not answer. This page will try again automatically.",
+    "errors": {
+      "not_staff": "Your facilitator session has ended. Sign in again.",
+      "invalid_state": "That action is not available in the session's current state. Reload the page to see it.",
+      "invalid_duration": "Enter a session length in whole minutes.",
+      "invalid_lifetime": "Enter an instance lifetime in whole minutes.",
+      "bad_request": "The request was not valid. Reload the page and try again.",
+      "unknown_lab": "That lab no longer exists.",
+      "unknown_team": "That team no longer exists.",
+      "unknown_task": "That question no longer exists.",
+      "event_not_running": "The session is not running."
+    },
+    "feedback": {
+      "started": "Session started.",
+      "scheduled": "Start scheduled.",
+      "unscheduled": "Scheduled start cancelled.",
+      "paused": "Session paused.",
+      "resumed": "Session resumed.",
+      "extended": "Session time updated.",
+      "noLimit": "Time limit removed. The session stays open until you end it.",
+      "ended": "Session ended. The scoreboard is frozen.",
+      "reset": "All results were reset.",
+      "labOpened": "Lab {slug} is open.",
+      "labClosed": "Lab {slug} is closed.",
+      "solutionShown": "The solution of {slug} is visible to teams.",
+      "solutionHidden": "The solution of {slug} is hidden.",
+      "preset": "Lab preset applied.",
+      "onDemandOn": "Teams can now open solutions. Opening one costs all the points of its lab.",
+      "onDemandOff": "Teams can no longer open solutions. Those already opened stay open.",
+      "lifetime": "Default instance lifetime set to {minutes} minutes.",
+      "maxInstances": "Teams can now run {count} instance at a time. | Teams can now run {count} instances at a time.",
+      "freeze": "The leaderboard freezes at {percent}% of the session time.",
+      "freezeOff": "The leaderboard no longer freezes before the end.",
+      "teamDeleted": "Team deleted.",
+      "instanceStopped": "Instance of {slug} stopped.",
+      "accepted": "Answer accepted. Earlier attempts were regraded."
+    },
+    "session": {
+      "title": "Session",
+      "frozen": "Frozen",
+      "teams": "no registered teams | {count} registered team | {count} registered teams",
+      "duration": "Duration",
+      "durationInvalid": "Enter a whole number, 1 or more. The longest time is 68 years.",
+      "unit": "Unit",
+      "units": {
+        "minutes": "Minutes",
+        "hours": "Hours",
+        "days": "Days",
+        "years": "Years",
+        "none": "No limit"
+      },
+      "start": "Start",
+      "startAt": "Start date and time",
+      "startAtInvalid": "Choose a date and time in the future.",
+      "schedule": "Schedule start",
+      "reschedule": "Reschedule",
+      "startsIn": "Starts by itself on {at} (in {time})",
+      "cancelSchedule": "Cancel start",
+      "pause": "Pause",
+      "resume": "Resume",
+      "extendBy": "Add time",
+      "extend": "Extend",
+      "limit": "Time left",
+      "setLimit": "Set time limit",
+      "removeLimit": "Remove time limit",
+      "end": "End",
+      "endConfirm": "End session",
+      "reset": "Reset results",
+      "endTitle": "End the session?",
+      "endText": "Teams can no longer submit answers or start instances, and everyone sees the final ranking.",
+      "resetTitle": "Reset all results?",
+      "resetText": "This deletes every flag, answer, fix, hint and opened solution of every team, including a frozen scoreboard, and cannot be undone. Teams and labs are kept.",
+      "resetConfirm": "Reset all results",
+      "resetWord": "RESET",
+      "typeToConfirm": "Type {word} to confirm"
+    },
+    "onDemand": {
+      "title": "Teams can open solutions",
+      "help": "Each lab gets a Show solution button. A team that uses it gets 0 points for that lab, after a warning."
+    },
+    "freeze": {
+      "title": "Leaderboard freeze",
+      "enabled": "Freeze the leaderboard before the end",
+      "off": "Off",
+      "help": "The ranking stops moving once this share of the session time is used. Teams keep scoring, and the final ranking appears when the session ends. Scores on this Control page stay live.",
+      "label": "Freeze at (% of the time)",
+      "invalid": "Enter a whole number from {min} to {max}.",
+      "in": "Freezes in {time}",
+      "now": "Frozen now",
+      "noLimit": "No freeze: the session has no time limit",
+      "final": "Session ended: final ranking shown",
+      "revealTitle": "Show the hidden scores?",
+      "revealText": "The leaderboard is frozen. This change can make it live again, and every team then sees the current ranking.",
+      "revealConfirm": "Change the freeze"
+    },
+    "instanceLimit": {
+      "title": "Instances per team",
+      "help": "How many labs one team can have running at the same time. Starting one more offers to stop the most recent.",
+      "label": "Instances"
+    },
+    "lifetime": {
+      "title": "Default instance lifetime",
+      "minutes": "{minutes} min",
+      "help": "Applies to labs whose lab.toml sets no lifetime; a lab's own lifetime wins.",
+      "label": "Minutes",
+      "invalid": "Enter a whole number from {min} to {max}.",
+      "save": "Save"
+    },
+    "labs": {
+      "title": "Labs",
+      "presets": "Presets",
+      "presetAll": "All",
+      "presetNone": "None",
+      "lab": "Lab",
+      "format": "Format",
+      "enabled": "Open",
+      "solution": "Solution visible",
+      "enabledLabel": "Open {title}",
+      "solutionLabel": "Show the solution of {title}"
+    },
+    "teams": {
+      "title": "Teams",
+      "empty": "No teams have registered yet.",
+      "name": "Name",
+      "joinCode": "Join code",
+      "score": "Score",
+      "flags": "Flags",
+      "created": "Created",
+      "delete": "Delete",
+      "deleteConfirm": "Delete team",
+      "deleteTitle": "Delete this team?",
+      "deleteText": "The team, its results and its instances are removed, and its members have to join or create a team again. This cannot be undone."
+    },
+    "instances": {
+      "title": "Running instances",
+      "empty": "No instance is running.",
+      "lab": "Lab",
+      "team": "Team",
+      "port": "Port",
+      "remaining": "Time left",
+      "stop": "Stop"
+    },
+    "wrong": {
+      "title": "Common wrong answers",
+      "empty": "No wrong answers so far.",
+      "question": "Question",
+      "answer": "Answer",
+      "count": "Teams",
+      "accept": "Accept and regrade",
+      "acceptTitle": "Accept this answer?",
+      "acceptText": "It was given once. It becomes an accepted answer for this question, and every earlier attempt with it is regraded and scored. | It was given {count} times. It becomes an accepted answer for this question, and every earlier attempt with it is regraded and scored.",
+      "acceptConfirm": "Accept and regrade"
+    },
+    "foreign": {
+      "title": "Copied flags",
+      "help": "Valid flags submitted by a team they do not belong to. Flags are unique per team, so this usually means one team shared its flag with another.",
+      "empty": "No copied flags.",
+      "when": "When",
+      "lab": "Lab / stage",
+      "by": "Submitted by",
+      "owner": "Flag of"
+    },
+    "signIn": {
+      "title": "Sign in as facilitator",
+      "text": "This page is for the facilitator. Sign in with the facilitator account in Django admin; you come back here afterwards.",
+      "button": "Sign in as facilitator"
+    }
+  },
+  "severity": {
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "critical": "Critical"
+  }
+}

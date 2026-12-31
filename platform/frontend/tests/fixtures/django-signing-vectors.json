@@ -1,0 +1,239 @@
+{
+  "generator": "tests/fixtures/django_signing_vectors.py",
+  "django": "6.0.6",
+  "python": "3.14.7",
+  "dumps": [
+    {
+      "name": "default salt, small dict",
+      "key": "s3cr3t-key",
+      "salt": "django.core.signing",
+      "json": "{\"user\": 42, \"admin\": false}",
+      "time": 1772442840.75,
+      "timestamp": 1772442840,
+      "serialized": "{\"user\":42,\"admin\":false}",
+      "token": "eyJ1c2VyIjo0MiwiYWRtaW4iOmZhbHNlfQ:1vwzLk:A9MeKHl0yBHNmVW3vshQWYtyUxusSJjjHcxbJ2Ic1_0"
+    },
+    {
+      "name": "non-default salt",
+      "key": "s3cr3t-key",
+      "salt": "remember-me.cookie",
+      "json": "{\"user\": \"dana\", \"remember\": true}",
+      "time": 1772442840.75,
+      "timestamp": 1772442840,
+      "serialized": "{\"user\":\"dana\",\"remember\":true}",
+      "token": "eyJ1c2VyIjoiZGFuYSIsInJlbWVtYmVyIjp0cnVlfQ:1vwzLk:cA_h66l3Hkjjp9yiaiZpjG2Sn65ayxiq9_OpLpiKcp8"
+    },
+    {
+      "name": "non-ASCII key",
+      "key": "clé-sécrète-🔑-ключ",
+      "salt": "django.core.signing",
+      "json": "{\"user\":7}",
+      "time": 1772442840.75,
+      "timestamp": 1772442840,
+      "serialized": "{\"user\":7}",
+      "token": "eyJ1c2VyIjo3fQ:1vwzLk:DRp7gjn_76YvzsJ3qI9dQvHozM6DkLQ0v0Ii_f66_uQ"
+    },
+    {
+      "name": "non-ASCII salt and payload",
+      "key": "k",
+      "salt": "sel-é",
+      "json": "{\"name\": \"Zoë 😀\", \"city\": \"Zürich\"}",
+      "time": 1772442840.75,
+      "timestamp": 1772442840,
+      "serialized": "{\"name\":\"Zo\\u00eb \\ud83d\\ude00\",\"city\":\"Z\\u00fcrich\"}",
+      "token": "eyJuYW1lIjoiWm9cdTAwZWIgXHVkODNkXHVkZTAwIiwiY2l0eSI6IlpcdTAwZmNyaWNoIn0:1vwzLk:JKzYz8nCGA4U9u59v_t2GDxjbQ_OTHkM1E8vB30EeOs"
+    },
+    {
+      "name": "empty salt falls back to the signer class name",
+      "key": "s3cr3t-key",
+      "salt": "",
+      "json": "{\"a\": 1}",
+      "time": 1772442840.75,
+      "timestamp": 1772442840,
+      "serialized": "{\"a\":1}",
+      "token": "eyJhIjoxfQ:1vwzLk:qiaEFqon3vPofCd6UZTr18JO-er7W3uBP6859jOn8PE"
+    },
+    {
+      "name": "key longer than the hash block",
+      "key": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "salt": "django.core.signing",
+      "json": "[1, 2, 3]",
+      "time": 1772442840.75,
+      "timestamp": 1772442840,
+      "serialized": "[1,2,3]",
+      "token": "WzEsMiwzXQ:1vwzLk:INJPJL1TDWMbbC7DAOMfFmxC0pc28AbvcYwkRMucNxE"
+    },
+    {
+      "name": "top-level string",
+      "key": "s3cr3t-key",
+      "salt": "django.core.signing",
+      "json": "\"hello\"",
+      "time": 1772442840.75,
+      "timestamp": 1772442840,
+      "serialized": "\"hello\"",
+      "token": "ImhlbGxvIg:1vwzLk:JV9Rtg7WTGnoIEOLe40cKnW1_DcIZ-6oIsakCwZG2iA"
+    },
+    {
+      "name": "top-level number",
+      "key": "s3cr3t-key",
+      "salt": "django.core.signing",
+      "json": "42",
+      "time": 1772442840.75,
+      "timestamp": 1772442840,
+      "serialized": "42",
+      "token": "NDI:1vwzLk:SOCoAO29_pXvq_5kutYDs7dN8A0KgO52pyDJM7GilRQ"
+    },
+    {
+      "name": "null",
+      "key": "s3cr3t-key",
+      "salt": "django.core.signing",
+      "json": "null",
+      "time": 1772442840.75,
+      "timestamp": 1772442840,
+      "serialized": "null",
+      "token": "bnVsbA:1vwzLk:3yCcloALowyQ8PMEL6V5W5mIRL_5Vxc0v9vV6BWM_og"
+    },
+    {
+      "name": "empty object",
+      "key": "s3cr3t-key",
+      "salt": "django.core.signing",
+      "json": "{}",
+      "time": 1772442840.75,
+      "timestamp": 1772442840,
+      "serialized": "{}",
+      "token": "e30:1vwzLk:jM-69HzYgBDYfBf-oWsItO70kdf7RWezCpPRJ3ld3ZE"
+    },
+    {
+      "name": "timestamp zero",
+      "key": "s3cr3t-key",
+      "salt": "django.core.signing",
+      "json": "{\"t\": 0}",
+      "time": 0.75,
+      "timestamp": 0,
+      "serialized": "{\"t\":0}",
+      "token": "eyJ0IjowfQ:0:rwibzgW8vH0_vhjIf995TrLmCFTcRzULsqG4i5hEQjM"
+    },
+    {
+      "name": "negative timestamp",
+      "key": "s3cr3t-key",
+      "salt": "django.core.signing",
+      "json": "{\"t\": -1}",
+      "time": -86399.25,
+      "timestamp": -86399,
+      "serialized": "{\"t\":-1}",
+      "token": "eyJ0IjotMX0:-MTX:0PYCb8MSkQPQwxUb0jV5Ou2Tm6u1AkyMuRc0DsFP0_w"
+    },
+    {
+      "name": "large timestamp",
+      "key": "s3cr3t-key",
+      "salt": "django.core.signing",
+      "json": "{\"t\": 1}",
+      "time": 4102444800.75,
+      "timestamp": 4102444800,
+      "serialized": "{\"t\":1}",
+      "token": "eyJ0IjoxfQ:4TdRIW:u4UqLmPlcJpDJLpmxmQE9pviQhlzj2hI5BEg42rbUaY"
+    },
+    {
+      "name": "Python float formatting",
+      "key": "s3cr3t-key",
+      "salt": "django.core.signing",
+      "json": "[1.0, 0.1, -0.0, 1e16, 1e15, 1.5e-5, 0.0001, 1e2, 3.14159, 1E400, -1e400, 2.5e-320, 123456789012345680000.0, 1.7976931348623157e308, 5e-324, 0.000123, 1e22]",
+      "time": 1772442840.75,
+      "timestamp": 1772442840,
+      "serialized": "[1.0,0.1,-0.0,1e+16,1000000000000000.0,1.5e-05,0.0001,100.0,3.14159,Infinity,-Infinity,2.5e-320,1.2345678901234568e+20,1.7976931348623157e+308,5e-324,0.000123,1e+22]",
+      "token": "WzEuMCwwLjEsLTAuMCwxZSsxNiwxMDAwMDAwMDAwMDAwMDAwLjAsMS41ZS0wNSwwLjAwMDEsMTAwLjAsMy4xNDE1OSxJbmZpbml0eSwtSW5maW5pdHksMi41ZS0zMjAsMS4yMzQ1Njc4OTAxMjM0NTY4ZSsyMCwxLjc5NzY5MzEzNDg2MjMxNTdlKzMwOCw1ZS0zMjQsMC4wMDAxMjMsMWUrMjJd:1vwzLk:82tMx8P4I4PYrOqfWNLSaB1S-dWBS8TT6mMiy9ZR-tE"
+    },
+    {
+      "name": "NaN",
+      "key": "s3cr3t-key",
+      "salt": "django.core.signing",
+      "json": "[NaN, Infinity, -Infinity]",
+      "time": 1772442840.75,
+      "timestamp": 1772442840,
+      "serialized": "[NaN,Infinity,-Infinity]",
+      "token": "W05hTixJbmZpbml0eSwtSW5maW5pdHld:1vwzLk:MUBmBLYI9nr077uwXBs6swzlDauRxu7Y4d4GfjurJqc"
+    },
+    {
+      "name": "big integers and minus zero",
+      "key": "s3cr3t-key",
+      "salt": "django.core.signing",
+      "json": "[18446744073709551616, -9007199254740993, -0, 0]",
+      "time": 1772442840.75,
+      "timestamp": 1772442840,
+      "serialized": "[18446744073709551616,-9007199254740993,0,0]",
+      "token": "WzE4NDQ2NzQ0MDczNzA5NTUxNjE2LC05MDA3MTk5MjU0NzQwOTkzLDAsMF0:1vwzLk:WNwFzPEzmApHUQuWEkCjied0Nx5lqZUgkoHhuyOellU"
+    },
+    {
+      "name": "key order, numeric keys and duplicates",
+      "key": "s3cr3t-key",
+      "salt": "django.core.signing",
+      "json": "{\"b\": 1, \"1\": 2, \"a\": {\"z\": [], \"y\": {}}, \"b\": 3, \"10\": 4, \"2\": 5}",
+      "time": 1772442840.75,
+      "timestamp": 1772442840,
+      "serialized": "{\"b\":3,\"1\":2,\"a\":{\"z\":[],\"y\":{}},\"10\":4,\"2\":5}",
+      "token": "eyJiIjozLCIxIjoyLCJhIjp7InoiOltdLCJ5Ijp7fX0sIjEwIjo0LCIyIjo1fQ:1vwzLk:ThXCSoOaVQ5pZsrKb4zPp5Y_EklTCNauJUxULHQmGCg"
+    },
+    {
+      "name": "string escapes",
+      "key": "s3cr3t-key",
+      "salt": "django.core.signing",
+      "json": "[\"quote \\\" backslash \\\\ slash \\/ tab \\t nl \\n cr \\r bs \\b ff \\f\", \"\\u0000\\u001f\\u007f\\u0080\", \"</script><img src=x>\", \"😀 \\ud800 lone\", \"é ß ✓\"]",
+      "time": 1772442840.75,
+      "timestamp": 1772442840,
+      "serialized": "[\"quote \\\" backslash \\\\ slash / tab \\t nl \\n cr \\r bs \\b ff \\f\",\"\\u0000\\u001f\\u007f\\u0080\",\"</script><img src=x>\",\"\\ud83d\\ude00 \\ud800 lone\",\"\\u00e9 \\u00df \\u2713\"]",
+      "token": "WyJxdW90ZSBcIiBiYWNrc2xhc2ggXFwgc2xhc2ggLyB0YWIgXHQgbmwgXG4gY3IgXHIgYnMgXGIgZmYgXGYiLCJcdTAwMDBcdTAwMWZcdTAwN2ZcdTAwODAiLCI8L3NjcmlwdD48aW1nIHNyYz14PiIsIlx1ZDgzZFx1ZGUwMCBcdWQ4MDAgbG9uZSIsIlx1MDBlOSBcdTAwZGYgXHUyNzEzIl0:1vwzLk:BaFtt-4u2mSd8f6ZWRBMBmEKYBNd_i0SJjeBukiHiTs"
+    },
+    {
+      "name": "whitespace everywhere",
+      "key": "s3cr3t-key",
+      "salt": "django.core.signing",
+      "json": " \n\t{ \"a\" :\r\n [ 1 , true , false , null ] }\n ",
+      "time": 1772442840.75,
+      "timestamp": 1772442840,
+      "serialized": "{\"a\":[1,true,false,null]}",
+      "token": "eyJhIjpbMSx0cnVlLGZhbHNlLG51bGxdfQ:1vwzLk:9WzuStckifOYuYfn4rbSNInigJl0W_nZ3muiqNnYtSg"
+    }
+  ],
+  "loads": [
+    {
+      "name": "valid",
+      "token": "eyJ1c2VyIjo0MiwiYWRtaW4iOmZhbHNlfQ:1vwzLk:sDf8GitjV7e0728dSXAfgdEQeEPS9nBKH_qhLPUA8Hk",
+      "key": "s3cr3t-key",
+      "salt": "lab.salt",
+      "valid": true,
+      "payload": "{\"user\":42,\"admin\":false}"
+    },
+    {
+      "name": "wrong key",
+      "token": "eyJ1c2VyIjo0MiwiYWRtaW4iOmZhbHNlfQ:1vwzLk:sDf8GitjV7e0728dSXAfgdEQeEPS9nBKH_qhLPUA8Hk",
+      "key": "other-key",
+      "salt": "lab.salt",
+      "valid": false,
+      "error": "BadSignature"
+    },
+    {
+      "name": "wrong salt",
+      "token": "eyJ1c2VyIjo0MiwiYWRtaW4iOmZhbHNlfQ:1vwzLk:sDf8GitjV7e0728dSXAfgdEQeEPS9nBKH_qhLPUA8Hk",
+      "key": "s3cr3t-key",
+      "salt": "django.core.signing",
+      "valid": false,
+      "error": "BadSignature"
+    },
+    {
+      "name": "tampered payload",
+      "token": "eyJ1c2VyIjo0MiwiYWRtaW4iOmZhbHNlfx:1vwzLk:sDf8GitjV7e0728dSXAfgdEQeEPS9nBKH_qhLPUA8Hk",
+      "key": "s3cr3t-key",
+      "salt": "lab.salt",
+      "valid": false,
+      "error": "BadSignature"
+    },
+    {
+      "name": "compressed",
+      "token": ".eJyrVsosSc0tVrKKVkpMSlbSGTFkbC0AgENDlQ:1vwzLk:9L_r42WOc8fTvshvFgX5cSnYJMLPqlo1s2rMC0IIyAU",
+      "key": "s3cr3t-key",
+      "salt": "django.core.signing",
+      "valid": true,
+      "payload": "{\"items\":[\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\",\"abc\"]}"
+    }
+  ]
+}

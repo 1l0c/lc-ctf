@@ -1,0 +1,375 @@
+# Generated from the backend by `manage.py print_schema`; do not edit.
+# The contract is platform/schema.graphql (tests/test_graphql_schema.py checks compatibility).
+
+schema {
+  query: Query
+  mutation: Mutation
+}
+
+type Advisory {
+  id: String!
+  package: String!
+  severity: AdvisorySeverity!
+  affected: String!
+  fixed: String!
+  title: String!
+  published: String!
+  body: String!
+}
+
+enum AdvisorySeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+type AnswerPayload {
+  ok: Boolean!
+  error: String
+  message: String
+  correct: Boolean
+  pointsAwarded: Int
+  cooldownSeconds: Int
+  lab: Lab
+}
+
+type BasicPayload {
+  ok: Boolean!
+  error: String
+  message: String
+}
+
+type Commit {
+  hash: String!
+  author: String!
+  date: DateTime!
+  message: String!
+  diff: String!
+}
+
+type Control {
+  event: Event!
+  defaultLifetimeMinutes: Int!
+  maxInstances: Int!
+  solutionsOnDemand: Boolean!
+  freezePercent: Int
+  labs: [ControlLab!]!
+  teams: [ControlTeam!]!
+  instances: [ControlInstance!]!
+  wrongAnswers(limit: Int = 50): [WrongAnswer!]!
+  foreignFlags(limit: Int = 50): [ForeignFlag!]!
+}
+
+type ControlInstance {
+  labSlug: String!
+  teamId: Int!
+  teamName: String!
+  port: Int!
+  remainingSeconds: Int!
+}
+
+type ControlLab {
+  slug: String!
+  number: Int!
+  title: String!
+  format: LabFormat!
+  enabled: Boolean!
+  solutionRevealed: Boolean!
+}
+
+type ControlTeam {
+  id: Int!
+  name: String!
+  joinCode: String!
+  score: Int!
+  flags: Int!
+  createdAt: DateTime!
+}
+
+scalar DateTime
+
+type Event {
+  state: EventState!
+  endsAt: DateTime
+  remainingSeconds: Int
+  startsAt: DateTime
+  startsInSeconds: Int
+  frozen: Boolean!
+  freezesInSeconds: Int
+  registeredTeams: Int!
+}
+
+enum EventAction {
+  START
+  SCHEDULE
+  UNSCHEDULE
+  EXTEND
+  NO_LIMIT
+  PAUSE
+  RESUME
+  END
+  RESET
+}
+
+type EventPayload {
+  ok: Boolean!
+  error: String
+  message: String
+  event: Event
+}
+
+enum EventState {
+  PENDING
+  RUNNING
+  PAUSED
+  ENDED
+}
+
+type FixOption {
+  id: ID!
+  diff: String!
+  why: String
+  correct: Boolean
+  chosen: Boolean!
+}
+
+type ForeignFlag {
+  labSlug: String!
+  stageKey: String!
+  submittedByTeamId: Int!
+  submittedByTeamName: String!
+  ownerTeamId: Int!
+  ownerTeamName: String!
+  createdAt: DateTime!
+}
+
+type HintPayload {
+  ok: Boolean!
+  error: String
+  message: String
+  hint: String
+}
+
+type Instance {
+  state: InstanceState!
+  url: String
+  port: Int
+  expiresAt: DateTime
+  remainingSeconds: Int
+}
+
+type InstancePayload {
+  ok: Boolean!
+  error: String
+  message: String
+  instance: Instance
+  running: [RunningLab!]
+}
+
+enum InstanceState {
+  STOPPED
+  STARTING
+  RUNNING
+}
+
+type Lab {
+  slug: String!
+  number: Int!
+  title: String!
+  category: String!
+  tag: String!
+  difficulty: String!
+  format: LabFormat!
+  enabled: Boolean!
+  lifetimeMinutes: Int!
+  description: String!
+  stages: [Stage!]!
+  sourceFiles: [SourceFile!]!
+  instance: Instance!
+  solution: String
+  takeaway: String
+  solutionAnswers: [SolutionAnswer!]
+  solutionFixes: [SolutionFix!]
+  canOpenSolution: Boolean!
+  solutionOpened: Boolean!
+  teamPoints: Int!
+  totalPoints: Int!
+  solvers: [Solver!]!
+  tasksDone: Int!
+  tasksTotal: Int!
+  tasksClosed: Int!
+  commits: [Commit!]!
+  advisories: [Advisory!]!
+}
+
+enum LabFormat {
+  GUIDED
+  CHAINED
+}
+
+type Leaderboard {
+  frozen: Boolean!
+  frozenAt: DateTime
+  rows: [LeaderboardRow!]!
+  labs: [LeaderboardLab!]!
+}
+
+type LeaderboardLab {
+  slug: String!
+  title: String!
+  stages: [LeaderboardStage!]!
+}
+
+type LeaderboardRow {
+  rank: Int!
+  teamId: Int!
+  teamName: String!
+  score: Int!
+  flags: Int!
+  fixes: Int!
+  hints: Int!
+  lastFlagAt: DateTime
+  isViewer: Boolean!
+}
+
+type LeaderboardStage {
+  key: String!
+  value: Int!
+  solves: Int!
+}
+
+type Mutation {
+  createTeam(name: String!): TeamPayload!
+  joinTeam(code: String!): TeamPayload!
+  leaveTeam: BasicPayload!
+  submitAnswer(answer: String!, taskId: ID!): AnswerPayload!
+  submitFix(optionId: ID!, taskId: ID!): AnswerPayload!
+  takeHint(labSlug: String!, stageKey: String!): HintPayload!
+  takeTaskHint(taskId: ID!): HintPayload!
+  openSolution(labSlug: String!): BasicPayload!
+  startInstance(labSlug: String!): InstancePayload!
+  extendInstance(labSlug: String!): InstancePayload!
+  restartInstance(labSlug: String!): InstancePayload!
+  stopInstance(labSlug: String!): InstancePayload!
+  eventAction(action: EventAction!, durationMinutes: Int, startAt: DateTime): EventPayload!
+  setLabEnabled(enabled: Boolean!, slug: String!): BasicPayload!
+  applyLabPreset(preset: String!): BasicPayload!
+  setSolutionRevealed(revealed: Boolean!, slug: String!): BasicPayload!
+  setSolutionsOnDemand(enabled: Boolean!): BasicPayload!
+  setDefaultLifetime(minutes: Int!): BasicPayload!
+  setMaxInstances(count: Int!): BasicPayload!
+  setLeaderboardFreeze(percent: Int): BasicPayload!
+  deleteTeam(teamId: Int!): BasicPayload!
+  acceptAnswer(answer: String!, taskId: ID!): BasicPayload!
+  stopTeamInstance(labSlug: String!, teamId: Int!): BasicPayload!
+}
+
+type Query {
+  viewer: Viewer!
+  event: Event!
+  labs: [Lab!]!
+  lab(slug: String!): Lab
+  leaderboard: Leaderboard!
+  control: Control
+}
+
+type RunningLab {
+  labSlug: String!
+  labTitle: String!
+}
+
+type SolutionAnswer {
+  stageTitle: String!
+  prompt: String!
+  answer: String!
+}
+
+type SolutionFix {
+  stageTitle: String!
+  prompt: String!
+  diff: String!
+  why: String!
+  explanation: String!
+}
+
+type Solver {
+  teamId: Int!
+  teamName: String!
+  solvedAt: DateTime!
+  isViewer: Boolean!
+}
+
+type SourceFile {
+  path: String!
+  content: String!
+  language: String!
+}
+
+type Stage {
+  key: String!
+  title: String!
+  value: Int!
+  solves: Int!
+  solvers: [Solver!]!
+  flagCaptured: Boolean!
+  hintTaken: Boolean!
+  hint: String
+  hintCost: Int!
+  tasks: [Task!]!
+}
+
+type Task {
+  id: ID!
+  kind: TaskKind!
+  prompt: String!
+  formatHint: String
+  points: Int!
+  done: Boolean!
+  locked: Boolean!
+  options: [FixOption!]
+  canAttempt: Boolean!
+  cooldownSeconds: Int!
+  attemptsLeft: Int
+  myAnswer: String
+  explanation: String
+  answerMask: String
+  hasHint: Boolean!
+  hintTaken: Boolean!
+  hint: String
+  hintCost: Int!
+}
+
+enum TaskKind {
+  QUESTION
+  FLAG
+  FIX
+}
+
+type Team {
+  id: Int!
+  name: String!
+  joinCode: String
+  score: Int!
+  rank: Int
+}
+
+type TeamPayload {
+  ok: Boolean!
+  error: String
+  message: String
+  team: Team
+}
+
+type Viewer {
+  team: Team
+  isStaff: Boolean!
+}
+
+type WrongAnswer {
+  taskId: ID!
+  labSlug: String!
+  prompt: String!
+  answer: String!
+  count: Int!
+}

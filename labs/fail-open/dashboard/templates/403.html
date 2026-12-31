@@ -1,0 +1,13 @@
+{% extends "dashboard/base.html" %}
+
+{% block title %}Access denied - Ops dashboard{% endblock %}
+
+{% block content %}
+  <div class="card denied">
+    {% include "dashboard/_denied_art.html" %}
+    <h1>Access denied</h1>
+    <p>Your access token does not allow this page. Ask the platform team if you need the
+      administrator role.</p>
+    <a class="button quiet" href="{% url 'dashboard:overview' %}"><svg class="icon"><use href="#i-back"/></svg>Back to the overview</a>
+  </div>
+{% endblock %}

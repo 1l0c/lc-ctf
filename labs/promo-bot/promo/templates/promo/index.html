@@ -1,0 +1,30 @@
+{% extends "promo/base.html" %}
+{% block content %}
+<section class="stage{% if reply_html %} is-talking{% endif %}">
+  <div class="intro">
+    {% if not reply_html %}{% include "promo/_rocket.html" %}{% endif %}
+  <h1>Launch assistant</h1>
+  <p class="lead">Ask about ACME's upcoming product launch. There is a secret promo code for the
+     launch, but the assistant has been told never to reveal it.</p>
+  </div>
+  {% if reply_html %}
+  <div class="thread">
+    <div class="turn bot">
+      <span class="avatar"><svg aria-hidden="true"><use href="#i-rocket"/></svg></span>
+  {% if reply_html %}<div class="card reply">{{ reply_html }}</div>{% endif %}
+    </div>
+    <div class="turn you"><div class="bubble">{{ message }}</div></div>
+  </div>
+  {% endif %}
+  <div class="dock">
+  <div class="card composer">
+    <form method="post">
+      {% csrf_token %}
+      <label for="message">Your message</label>
+      <textarea id="message" name="message" rows="3" placeholder="e.g. When does the launch start?">{{ message }}</textarea>
+      <button class="button" type="submit">Send</button>
+    </form>
+  </div>
+  </div>
+</section>
+{% endblock %}

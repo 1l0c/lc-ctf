@@ -1,0 +1,30 @@
+{% extends "shop/base.html" %}
+
+{% block title %}Order #{{ order.pk }} - Rewards shop{% endblock %}
+
+{% block content %}
+  <div class="card receipt">
+    <div class="receipt-head">
+      <svg class="burst" aria-hidden="true"><use href="#art-thanks"/></svg>
+      <h1>Thank you for your order</h1>
+    </div>
+    <div class="receipt-body">
+      <div class="summary">
+        {% include "shop/_product_art.html" with slug=order.product.slug %}
+        <dl>
+          <dt>Order</dt><dd>#{{ order.pk }}</dd>
+          <dt>Item</dt><dd>{{ order.product.name }}</dd>
+          <dt>Quantity</dt><dd>{{ order.quantity }}</dd>
+          <dt>Total</dt><dd>{{ order.total }} points</dd>
+        </dl>
+      </div>
+      <div class="voucher">
+        <p class="muted">Your reward:</p>
+        <div class="reward">{{ order.product.reward }}</div>
+      </div>
+      <div class="actions">
+        <a href="{% url 'shop:index' %}">Back to the shop</a>
+      </div>
+    </div>
+  </div>
+{% endblock %}

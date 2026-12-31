@@ -1,0 +1,297 @@
+slug = "internal-tools"
+number = 24
+title = "Internal tools"
+category = "Chained labs"
+tag = "SSRF"
+difficulty = "insane"
+format = "chained"
+session1 = false
+lifetime_minutes = 30
+description = """
+The internal tools dashboard runs on the company intranet. Its status checker takes the URL of
+an intranet service and fetches that service's status page so you can see it is up without
+leaving the dashboard. The dashboard also has an admin console for the operations team.
+
+Behind the dashboard, on a network you cannot reach from your browser, runs the provisioning
+service. It hands the dashboard its deploy-time secrets. One of those secrets is the flag for
+the first stage; the key it also holds unlocks the second.
+"""
+source = [
+  "tools/views.py",
+  "tools/fetchers.py",
+  "tools/forms.py",
+  "tools/urls.py",
+  "config/settings.py",
+  "tools/templates/tools/dashboard.html",
+]
+solution = """
+This is a two-stage chain. The first stage reaches the internal provisioning service with a
+server-side request; the second uses what that service returns to forge an admin token.
+
+**Stage 1: reach the provisioning service.**
+
+The status checker (`tools/views.py` -> `fetch_status` in `tools/fetchers.py`) fetches the URL
+in the `url` query parameter. It restricts the destination with an exact-host allow-list
+(`config/settings.py`: `CHECK_ALLOWED_HOSTS = ["intranet.corp"]`), so you cannot point it at the
+provisioning service directly. Two things break that restriction together:
+
+1. `fetch_status` uses `urlopen`, which **follows redirects**. The host is only checked on the
+   URL you submit, never on where a redirect sends the request.
+2. The dashboard has an **open redirect**: `tools/urls.py` maps `/continue/` to `continue_to`,
+   which redirects to whatever is in the `next` parameter, including an absolute URL to another
+   host.
+
+`intranet.corp` is the dashboard itself (it is the allow-listed host, stated in the settings), so
+point the checker at the dashboard's own open redirect and have it bounce to the provisioning
+service:
+
+    /?url=http://intranet.corp:8000/continue/?next=http://provisioning.internal:9000/config
+
+(URL-encode the inner `next` value.) The checker allows `intranet.corp`, fetches `/continue/`,
+follows the 302 to `provisioning.internal:9000`, and shows you the service's `/config`. That
+response holds `deploy_token` (stage 1's flag) and `admin_signing_key`.
+
+**Stage 2: forge an admin token.**
+
+The admin console (`tools/views.py` -> `console`) decides access from a `django.core.signing`
+token in the `internal-tools_admin` cookie, verified with the signing key that the provisioning
+service holds (read from a file written at deploy time, never in the source). With the
+`admin_signing_key` from stage 1, use the toolbox Django signer to create a token for
+`{"username": "admin", "role": "admin"}` with the default salt, set it as the
+`internal-tools_admin` cookie and open `/console/`. The admin note "Deployment flag" is stage 2's
+flag.
+
+**Fixes.** Two independent bugs make the chain work, and fixing either one breaks it. The
+checker must not follow redirects off the allow-list, and the `/continue/` redirect must only
+send users to same-host (relative) targets. A deny-list of loopback names, a redirect-count cap,
+a scheme re-check or stripping control characters each look like a fix but leave the hop to the
+internal service open.
+"""
+takeaway = """
+- Validating a URL is not enough if the fetch then follows a redirect somewhere else: check every hop, or do not follow redirects.
+- An open redirect is a real vulnerability: it lends your trusted host name to any destination.
+- Internal services must authenticate callers and must not hand out signing keys.
+- Whoever holds the signing key can forge anything that key signs.
+"""
+
+[[stages]]
+key = "stage1"
+title = "Reach the provisioning service"
+hint = "The check on the host is correct, so the way out is elsewhere. Look at what the fetch does when the allowed host answers with a redirect, and whether any page of the dashboard sends visitors wherever it is told."
+
+  [[stages.fixes]]
+  prompt = "Which change stops the checker from being redirected off the allow-list?"
+  explanation = "The status checker restricts the host correctly, but `urlopen` follows redirects and the host is only checked on the submitted URL. An allow-listed page that answers with a 302 then sends the fetch to any host. The fix is to stop following redirects, so a redirect from intranet.corp cannot carry the request to the provisioning service."
+
+    [[stages.fixes.options]]
+    correct = false
+    why = 'The check still follows redirects; it only caps how many it will follow. One hop is all the attack needs, so a single redirect to the provisioning service is still followed.'
+    diff = '''
+--- a/tools/fetchers.py
++++ b/tools/fetchers.py
+@@ -8,7 +8,7 @@
+ from dataclasses import dataclass
+ from urllib.error import HTTPError, URLError
+ from urllib.parse import urlsplit
+-from urllib.request import Request, urlopen
++from urllib.request import HTTPRedirectHandler, Request, build_opener
+ 
+ from django.conf import settings
+ 
+@@ -17,6 +17,11 @@
+     pass
+ 
+ 
++class _LimitRedirects(HTTPRedirectHandler):
++    max_repeats = 2
++    max_redirections = 2
++
++
+ @dataclass
+ class StatusResult:
+     url: str
+@@ -34,7 +39,8 @@
+ 
+     request = Request(url, headers={"User-Agent": "InternalTools-StatusCheck/1.0"})
+     try:
+-        with urlopen(request, timeout=settings.CHECK_TIMEOUT) as response:
++        opener = build_opener(_LimitRedirects)
++        with opener.open(request, timeout=settings.CHECK_TIMEOUT) as response:
+             body = response.read(settings.CHECK_MAX_BYTES)
+             status = response.status
+             final_url = response.geturl()
+'''
+
+
+    [[stages.fixes.options]]
+    correct = true
+    why = 'The checker no longer follows redirects, so an allow-listed page that answers with a 302 can no longer carry the fetch to the provisioning service; normal checks of intranet.corp still work.'
+    diff = '''
+--- a/tools/fetchers.py
++++ b/tools/fetchers.py
+@@ -8,7 +8,7 @@
+ from dataclasses import dataclass
+ from urllib.error import HTTPError, URLError
+ from urllib.parse import urlsplit
+-from urllib.request import Request, urlopen
++from urllib.request import HTTPRedirectHandler, Request, build_opener
+ 
+ from django.conf import settings
+ 
+@@ -17,6 +17,11 @@
+     pass
+ 
+ 
++class _NoRedirects(HTTPRedirectHandler):
++    def redirect_request(self, *args, **kwargs):
++        return None  # report a redirect as an error instead of following it off-list
++
++
+ @dataclass
+ class StatusResult:
+     url: str
+@@ -34,7 +39,8 @@
+ 
+     request = Request(url, headers={"User-Agent": "InternalTools-StatusCheck/1.0"})
+     try:
+-        with urlopen(request, timeout=settings.CHECK_TIMEOUT) as response:
++        opener = build_opener(_NoRedirects)
++        with opener.open(request, timeout=settings.CHECK_TIMEOUT) as response:
+             body = response.read(settings.CHECK_MAX_BYTES)
+             status = response.status
+             final_url = response.geturl()
+'''
+
+
+    [[stages.fixes.options]]
+    correct = false
+    why = 'Only localhost and 127.0.0.1 are refused after the redirect. The provisioning service is reached by the name provisioning.internal, which this never matches.'
+    diff = '''
+--- a/tools/fetchers.py
++++ b/tools/fetchers.py
+@@ -38,6 +38,8 @@
+             body = response.read(settings.CHECK_MAX_BYTES)
+             status = response.status
+             final_url = response.geturl()
++            if urlsplit(final_url).hostname in ("localhost", "127.0.0.1"):
++                raise CheckError("This service cannot be checked.")
+             content_type = response.headers.get_content_type()
+             charset = response.headers.get_content_charset() or "utf-8"
+     except HTTPError as exc:
+'''
+
+
+    [[stages.fixes.options]]
+    correct = false
+    why = 'The redirect target is an ordinary http URL, so re-checking the final scheme changes nothing; the fetch still follows the 302 to the internal service.'
+    diff = '''
+--- a/tools/fetchers.py
++++ b/tools/fetchers.py
+@@ -38,6 +38,8 @@
+             body = response.read(settings.CHECK_MAX_BYTES)
+             status = response.status
+             final_url = response.geturl()
++            if urlsplit(final_url).scheme not in ("http", "https"):
++                raise CheckError("Only http and https links can be checked.")
+             content_type = response.headers.get_content_type()
+             charset = response.headers.get_content_charset() or "utf-8"
+     except HTTPError as exc:
+'''
+
+
+  [[stages.fixes]]
+  prompt = "Which change fixes the open redirect at /continue/?"
+  explanation = "The `/continue/` endpoint redirects to whatever `next` holds, including an absolute URL to another host, so it can be used to bounce an allow-listed fetch to an internal service. The fix is to only redirect to same-host or relative targets. Blocking a couple of loopback names or dangerous schemes still lets the redirect reach provisioning.internal."
+
+    [[stages.fixes.options]]
+    correct = false
+    why = 'Blocking javascript: and data: targets stops a redirect-based XSS, but the attack redirects to an ordinary http URL, which is still allowed.'
+    diff = '''
+--- a/tools/views.py
++++ b/tools/views.py
+@@ -27,6 +27,8 @@
+ def continue_to(request):
+     """Return the user to the page they came from after the SSO round-trip."""
+     target = request.GET.get("next", "/")
++    if target.lower().startswith(("javascript:", "data:", "vbscript:")):
++        target = "/"
+     return HttpResponseRedirect(target)
+ 
+ 
+'''
+
+
+    [[stages.fixes.options]]
+    correct = false
+    why = 'Only loopback hosts are refused. The internal service is named provisioning.internal, so the redirect to it still goes through.'
+    diff = '''
+--- a/tools/views.py
++++ b/tools/views.py
+@@ -1,6 +1,7 @@
+ from django.conf import settings
+ from django.core import signing
+ from django.http import HttpResponseRedirect
++from urllib.parse import urlsplit
+ from django.shortcuts import render
+ 
+ from .fetchers import CheckError, fetch_status
+@@ -27,6 +28,8 @@
+ def continue_to(request):
+     """Return the user to the page they came from after the SSO round-trip."""
+     target = request.GET.get("next", "/")
++    if urlsplit(target).hostname in ("localhost", "127.0.0.1"):
++        target = "/"
+     return HttpResponseRedirect(target)
+ 
+ 
+'''
+
+
+    [[stages.fixes.options]]
+    correct = true
+    why = 'Only same-host or relative targets are allowed, so /continue/ can no longer send the fetch to another host; following the SSO return link within the dashboard still works.'
+    diff = '''
+--- a/tools/views.py
++++ b/tools/views.py
+@@ -2,6 +2,7 @@
+ from django.core import signing
+ from django.http import HttpResponseRedirect
+ from django.shortcuts import render
++from django.utils.http import url_has_allowed_host_and_scheme
+ 
+ from .fetchers import CheckError, fetch_status
+ from .forms import CheckForm
+@@ -27,6 +28,8 @@
+ def continue_to(request):
+     """Return the user to the page they came from after the SSO round-trip."""
+     target = request.GET.get("next", "/")
++    if not url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}):
++        target = "/"
+     return HttpResponseRedirect(target)
+ 
+ 
+'''
+
+
+    [[stages.fixes.options]]
+    correct = false
+    why = 'Stripping carriage returns and newlines prevents header injection in the Location, but the redirect still sends the user (and the checker) to any absolute URL.'
+    diff = '''
+--- a/tools/views.py
++++ b/tools/views.py
+@@ -26,7 +26,7 @@
+ 
+ def continue_to(request):
+     """Return the user to the page they came from after the SSO round-trip."""
+-    target = request.GET.get("next", "/")
++    target = request.GET.get("next", "/").replace("\r", "").replace("\n", "")
+     return HttpResponseRedirect(target)
+ 
+ 
+'''
+
+
+[[stages]]
+key = "stage2"
+title = "Forge an admin token"
+hint = "The admin console trusts a signed token, not a password. Look at what the provisioning service gave you in stage 1, at the payload and salt the console checks for, and at the Django signer in the toolbox."

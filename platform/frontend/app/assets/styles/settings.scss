@@ -1,0 +1,18 @@
+// Vuetify SASS settings: fonts (bundled locally through @fontsource).
+@use 'vuetify/settings' with (
+  $body-font-family: (
+    'Quicksand',
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif,
+  ),
+  $heading-font-family: (
+    'Quicksand',
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif,
+  ),
+  $border-radius-root: 6px
+);

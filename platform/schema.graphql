@@ -1,0 +1,415 @@
+# Target GraphQL schema for the CTF platform (contract between backend and frontend).
+# The backend (graphene_django 2.16) must expose these names and shapes. The backend
+# exports the schema it serves to backend/schema.generated.graphql, and a test checks it against this contract.
+
+scalar DateTime
+
+enum EventState { PENDING RUNNING PAUSED ENDED }
+enum LabFormat { GUIDED CHAINED }
+enum TaskKind { QUESTION FLAG FIX }
+enum InstanceState { STOPPED STARTING RUNNING }
+enum EventAction { START SCHEDULE UNSCHEDULE EXTEND NO_LIMIT PAUSE RESUME END RESET }
+enum AdvisorySeverity { LOW MEDIUM HIGH CRITICAL }
+
+type Query {
+  viewer: Viewer!
+  event: Event!
+  "Enabled labs, easiest first (easy, medium, hard), then by number. Empty for teams until the event has started."
+  labs: [Lab!]!
+  lab(slug: String!): Lab
+  leaderboard: Leaderboard!
+  "Staff only; null otherwise."
+  control: Control
+}
+
+type Viewer {
+  team: Team
+  isStaff: Boolean!
+}
+
+type Team {
+  id: Int!
+  name: String!
+  "Only returned for the viewer's own team."
+  joinCode: String
+  score: Int!
+  rank: Int
+}
+
+type Event {
+  state: EventState!
+  "Null while paused; clients use remainingSeconds."
+  endsAt: DateTime
+  remainingSeconds: Int
+  "Scheduled start; null unless the session is pending with one."
+  startsAt: DateTime
+  "Seconds until the scheduled start; null when none. The session starts by itself at zero."
+  startsInSeconds: Int
+  "True while the leaderboard is frozen: near the end of the session, and after it."
+  frozen: Boolean!
+  "Seconds until the leaderboard freezes; null when none is ahead."
+  freezesInSeconds: Int
+  registeredTeams: Int!
+}
+
+type Lab {
+  slug: String!
+  number: Int!
+  title: String!
+  category: String!
+  tag: String!
+  "easy | medium | hard | insane"
+  difficulty: String!
+  format: LabFormat!
+  enabled: Boolean!
+  lifetimeMinutes: Int!
+  "Markdown."
+  description: String!
+  stages: [Stage!]!
+  sourceFiles: [SourceFile!]!
+  "The viewer's team instance (a facilitator without a team: the test instance); state STOPPED when none is running."
+  instance: Instance!
+  "Markdown; null until the facilitator reveals it or the team opens it."
+  solution: String
+  "Markdown: the lessons to take away. Revealed together with the solution; null until then."
+  takeaway: String
+  "The answer to each guiding question (questions checked by a pattern are left out). Revealed with the solution; null until then."
+  solutionAnswers: [SolutionAnswer!]
+  "The correct option of each fix question. Revealed with the solution; null until then."
+  solutionFixes: [SolutionFix!]
+  "The viewer's team may open the solution now, for all its points on this lab."
+  canOpenSolution: Boolean!
+  "The viewer's team opened the solution: the lab is worth 0 points to it, whatever it answers."
+  solutionOpened: Boolean!
+  "Points the viewer's team currently holds on this lab."
+  teamPoints: Int!
+  "Points of the whole lab (questions, flags and fixes of every stage): easy 100, medium 300, hard 500, insane 700 per stage."
+  totalPoints: Int!
+  "Teams that solved the whole lab, first one first: every task of a guided lab, every flag of a chained lab."
+  solvers: [Solver!]!
+  tasksDone: Int!
+  tasksTotal: Int!
+  "Tasks the team can no longer answer and did not get right: a question after three wrong answers, a fix answered wrongly. When tasksDone + tasksClosed = tasksTotal the team has nothing left to do on the lab."
+  tasksClosed: Int!
+  "Repository history for the commit viewer, newest first (lab.toml [[commits]]; empty when none)."
+  commits: [Commit!]!
+  "Security advisories for the advisory viewer (lab.toml [[advisories]]; empty when none)."
+  advisories: [Advisory!]!
+}
+
+"A commit of a lab's repository history. Same visibility as its lab."
+type Commit {
+  "7 to 40 hex characters."
+  hash: String!
+  "For example \"Dana Reyes <dana@shop.test>\"."
+  author: String!
+  date: DateTime!
+  message: String!
+  "Unified diff."
+  diff: String!
+}
+
+"A security advisory shipped with a lab. Same visibility as its lab."
+type Advisory {
+  "For example \"ACME-2026-0007\"."
+  id: String!
+  package: String!
+  severity: AdvisorySeverity!
+  "Affected versions, for example \"<1.4.2\"."
+  affected: String!
+  "First fixed version."
+  fixed: String!
+  title: String!
+  "ISO date, YYYY-MM-DD."
+  published: String!
+  "Markdown."
+  body: String!
+}
+
+type Stage {
+  key: String!
+  title: String!
+  "Current dynamic value of this stage's flag."
+  value: Int!
+  solves: Int!
+  "Teams that finished every task of this stage (questions, flag and fixes), first one first. solves is their count."
+  solvers: [Solver!]!
+  flagCaptured: Boolean!
+  hintTaken: Boolean!
+  "Null until the team takes the hint."
+  hint: String
+  hintCost: Int!
+  tasks: [Task!]!
+}
+
+type SolutionAnswer {
+  stageTitle: String!
+  prompt: String!
+  answer: String!
+}
+
+type SolutionFix {
+  stageTitle: String!
+  prompt: String!
+  diff: String!
+  why: String!
+  explanation: String!
+}
+
+type Solver {
+  teamId: Int!
+  teamName: String!
+  solvedAt: DateTime!
+  isViewer: Boolean!
+}
+
+type Task {
+  id: ID!
+  kind: TaskKind!
+  prompt: String!
+  formatHint: String
+  "Flat points for QUESTION and FIX; the stage's current value for FLAG."
+  points: Int!
+  done: Boolean!
+  "True for a FIX task until the stage's flag is captured."
+  locked: Boolean!
+  "FIX only; shuffled per team. Null while locked."
+  options: [FixOption!]
+  "False once no further answer is accepted: a FIX after its single attempt, a QUESTION after 3 wrong answers."
+  canAttempt: Boolean!
+  "Seconds until another answer is accepted (rate limit); 0 when none."
+  cooldownSeconds: Int!
+  "QUESTION only: wrong answers the team may still give (3 at the start); at 0 the question is closed. Null for other kinds."
+  attemptsLeft: Int
+  "The accepted answer the viewer's team gave to a QUESTION or FLAG, once it is done; null otherwise. Never another team's."
+  myAnswer: String
+  "FIX only; shown after the team has answered."
+  explanation: String
+  "Shape of the expected answer with every letter and digit shown as *, for example ***** or FLAG{****}. Null when there is none (regex answers, fix questions)."
+  answerMask: String
+  "True when this task has a hint to take (a question's own hint; the flag task carries its stage's hint)."
+  hasHint: Boolean!
+  hintTaken: Boolean!
+  "Null until the team takes the hint."
+  hint: String
+  hintCost: Int!
+}
+
+type FixOption {
+  id: ID!
+  diff: String!
+  "Shown after the team has answered."
+  why: String
+  "Shown after the team has answered."
+  correct: Boolean
+  "True for the option the team picked."
+  chosen: Boolean!
+}
+
+type SourceFile {
+  path: String!
+  content: String!
+  "Prism language id, for example python, markup, javascript."
+  language: String!
+}
+
+type Instance {
+  state: InstanceState!
+  "Full URL participants open, for example http://127.0.0.1:20017"
+  url: String
+  port: Int
+  expiresAt: DateTime
+  remainingSeconds: Int
+}
+
+type Leaderboard {
+  frozen: Boolean!
+  "When it froze, while the session goes on; null when live and for the final results."
+  frozenAt: DateTime
+  rows: [LeaderboardRow!]!
+  labs: [LeaderboardLab!]!
+}
+
+type LeaderboardRow {
+  rank: Int!
+  teamId: Int!
+  teamName: String!
+  score: Int!
+  flags: Int!
+  fixes: Int!
+  hints: Int!
+  lastFlagAt: DateTime
+  isViewer: Boolean!
+}
+
+type LeaderboardLab {
+  slug: String!
+  title: String!
+  stages: [LeaderboardStage!]!
+}
+
+type LeaderboardStage {
+  key: String!
+  value: Int!
+  solves: Int!
+}
+
+# ---- Facilitator ----
+
+type Control {
+  event: Event!
+  defaultLifetimeMinutes: Int!
+  "Instances one team may run at once (1 to 10, default 1)."
+  maxInstances: Int!
+  "The leaderboard freezes once this share of the session time is used (1 to 99, default 90); null: never."
+  freezePercent: Int
+  "Teams may open a lab's solution themselves, for all the points of that lab (default false)."
+  solutionsOnDemand: Boolean!
+  labs: [ControlLab!]!
+  teams: [ControlTeam!]!
+  instances: [ControlInstance!]!
+  wrongAnswers(limit: Int = 50): [WrongAnswer!]!
+  "Valid flags submitted by a team they do not belong to."
+  foreignFlags(limit: Int = 50): [ForeignFlag!]!
+}
+
+type ForeignFlag {
+  labSlug: String!
+  stageKey: String!
+  submittedByTeamId: Int!
+  submittedByTeamName: String!
+  ownerTeamId: Int!
+  ownerTeamName: String!
+  createdAt: DateTime!
+}
+
+type ControlLab {
+  slug: String!
+  number: Int!
+  title: String!
+  format: LabFormat!
+  enabled: Boolean!
+  solutionRevealed: Boolean!
+}
+
+type ControlTeam {
+  id: Int!
+  name: String!
+  joinCode: String!
+  score: Int!
+  flags: Int!
+  createdAt: DateTime!
+}
+
+type ControlInstance {
+  labSlug: String!
+  teamId: Int!
+  teamName: String!
+  port: Int!
+  remainingSeconds: Int!
+}
+
+type WrongAnswer {
+  taskId: ID!
+  labSlug: String!
+  prompt: String!
+  answer: String!
+  count: Int!
+}
+
+# ---- Mutations ----
+
+type Mutation {
+  createTeam(name: String!): TeamPayload!
+  joinTeam(code: String!): TeamPayload!
+  leaveTeam: BasicPayload!
+
+  submitAnswer(taskId: ID!, answer: String!): AnswerPayload!
+  "optionId is a FixOption id."
+  submitFix(taskId: ID!, optionId: ID!): AnswerPayload!
+  "The stage's hint, which is the hint of its flag task."
+  takeHint(labSlug: String!, stageKey: String!): HintPayload!
+  "The hint of one task. Costs hintCost points once."
+  takeTaskHint(taskId: ID!): HintPayload!
+  "The team sees the solution and gets 0 points for the lab, for good. Errors: solutions_off, event_not_running, unknown_lab, no_solution."
+  openSolution(labSlug: String!): BasicPayload!
+
+  startInstance(labSlug: String!): InstancePayload!
+  extendInstance(labSlug: String!): InstancePayload!
+  restartInstance(labSlug: String!): InstancePayload!
+  stopInstance(labSlug: String!): InstancePayload!
+
+  # Staff only
+  "startAt is for SCHEDULE: the session starts by itself at that date and time. For EXTEND, durationMinutes is the time added to a running or paused session; on an ended session it reopens it for that long, and on one without a time limit it sets one. NO_LIMIT removes the time limit."
+  eventAction(action: EventAction!, durationMinutes: Int, startAt: DateTime): EventPayload!
+  setLabEnabled(slug: String!, enabled: Boolean!): BasicPayload!
+  "preset: all | none"
+  applyLabPreset(preset: String!): BasicPayload!
+  setSolutionRevealed(slug: String!, revealed: Boolean!): BasicPayload!
+  "Let teams open solutions themselves (off by default). Solutions already opened stay open."
+  setSolutionsOnDemand(enabled: Boolean!): BasicPayload!
+  setDefaultLifetime(minutes: Int!): BasicPayload!
+  "Instances one team may run at once: 1 to 10. Running instances are not stopped. Error: invalid_limit."
+  setMaxInstances(count: Int!): BasicPayload!
+  "percent: 1 to 99 of the session time, or null to never freeze. Applies at once to the current session. Error: invalid_freeze."
+  setLeaderboardFreeze(percent: Int): BasicPayload!
+  deleteTeam(teamId: Int!): BasicPayload!
+  "Adds the answer to the task's accepted answers and regrades earlier attempts."
+  acceptAnswer(taskId: ID!, answer: String!): BasicPayload!
+  stopTeamInstance(labSlug: String!, teamId: Int!): BasicPayload!
+}
+
+type BasicPayload {
+  ok: Boolean!
+  "Machine code, for example not_staff, no_team, event_not_running."
+  error: String
+  message: String
+}
+
+type TeamPayload {
+  ok: Boolean!
+  error: String
+  message: String
+  team: Team
+}
+
+type AnswerPayload {
+  ok: Boolean!
+  "rate_limited, locked, already_done, no_attempts_left, event_not_running, no_team, unknown_task, bad_request"
+  error: String
+  message: String
+  correct: Boolean
+  pointsAwarded: Int
+  cooldownSeconds: Int
+  "The lab after this answer, for refreshing the page."
+  lab: Lab
+}
+
+type HintPayload {
+  ok: Boolean!
+  error: String
+  message: String
+  hint: String
+}
+
+type InstancePayload {
+  ok: Boolean!
+  "instance_limit, cooldown, event_not_running, no_team, lab_disabled, spawner_error"
+  error: String
+  message: String
+  instance: Instance
+  "With instance_limit (the session's maxInstances is reached): the team's running labs, most recently started first, so the page can offer to stop the first one."
+  running: [RunningLab!]
+}
+
+type RunningLab {
+  labSlug: String!
+  labTitle: String!
+}
+
+type EventPayload {
+  ok: Boolean!
+  error: String
+  message: String
+  event: Event
+}

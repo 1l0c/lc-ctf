@@ -1,0 +1,206 @@
+slug = "reset"
+number = 9
+title = "Reset"
+category = "Secrets, cryptography and configuration"
+tag = "Predictable reset token"
+difficulty = "medium"
+format = "guided"
+session1 = false
+lifetime_minutes = 15
+description = """
+The employee portal lets people recover a forgotten password: you give your username, the
+portal emails a token to the address on file, and you type the token back in.
+
+The administrator account, `admin`, holds the flag as its temporary sign-in code. You cannot
+read the administrator's mailbox. Get the code anyway.
+"""
+source = [
+  "accounts/views.py",
+  "accounts/models.py",
+  "accounts/forms.py",
+  "accounts/urls.py",
+  "accounts/templates/accounts/reset_sent.html",
+]
+solution = """
+**Where the token comes from.** `reset_request` creates a `ResetRequest` row stamped with the
+current time (whole seconds), calls `make_reset_token(user.username, requested_at)` and emails
+the result. `make_reset_token` is
+`md5(f"{username}{int(issued_at.timestamp())}")`: the username followed directly by the Unix
+time, hashed with MD5. `token_is_valid` recomputes the same function for each request in the
+last 30 minutes and compares. There is no secret anywhere in the computation.
+
+**Both inputs are known to the attacker.** The username is the account being attacked, and the
+confirmation page prints the exact request time to the second as "Unix time". Whoever
+asks for the reset therefore sees everything needed to compute the token that was mailed to
+someone else.
+
+**Exploit (browser only).**
+
+1. Open the portal and click *Forgot your password?*. Submit the username `admin`.
+2. The confirmation page shows "Unix time", for example `1762941603`. Copy it.
+3. In the toolbox, open the Hashes tool and take the MD5 of the text `admin` immediately followed by
+   the number, with no space: `admin1762941603`.
+4. Back in the portal click *Enter your token* (or open `/reset/confirm/`), type `admin` and
+   paste the MD5 hex digest as the token, and press *Confirm*.
+5. The page accepts the token and shows the administrator's temporary sign-in code: the flag.
+
+**Fix.** Never build your own reset tokens. Use Django's `PasswordResetTokenGenerator`
+(`default_token_generator`): `make_token(user)` signs the user's id, password hash, last login
+and a timestamp with the server's `SECRET_KEY`, and `check_token(user, token)` verifies it,
+including expiry, and invalidates the token as soon as the password changes. Swapping MD5 for
+SHA-256, shortening the lifetime or keying an HMAC with the username changes nothing
+important: every input is still known to the person asking for the reset, so the token can
+still be computed.
+"""
+takeaway = """
+- Never invent your own tokens: a value built from the username and the time can be recomputed by anyone.
+- Use the framework's token generator (`PasswordResetTokenGenerator`), which is keyed with a secret and expires.
+- A stronger hash does not fix a token made only of public inputs; it needs a secret or real randomness.
+"""
+
+[[stages]]
+key = "main"
+title = "Take over the admin account"
+hint = "Request a reset for admin and compare what the confirmation page tells you with what the token function hashes."
+
+  [[stages.questions]]
+  prompt = "Which function builds the reset token?"
+  answer_type = "identifier"
+  answers = ["make_reset_token"]
+  format_hint = "A Python function name"
+  hint = "Open accounts/views.py and look at what reset_request does just before it sends the email."
+
+  [[stages.questions]]
+  prompt = "Which hash function does that code use to produce the token?"
+  answer_type = "identifier"
+  answers = ["md5"]
+  format_hint = "A hash function name"
+  hint = "The answer is in the single line of the token function; look at what it calls on hashlib."
+
+  [[stages.questions]]
+  prompt = "Request a password reset for the admin account once. What reference number does the confirmation page show?"
+  answer_type = "number"
+  answers = ["4"]
+  format_hint = "A number"
+  hint = "Use the Forgot your password? form with the username admin and read the details under the message."
+
+  [[stages.fixes]]
+  prompt = "Which change fixes the vulnerability?"
+  explanation = """
+Django ships a reviewed token generator for exactly this job. Its tokens are keyed with the
+server's `SECRET_KEY` and tied to the user's current password hash and last login, so they
+cannot be computed from public facts and stop working once used. The other options keep a
+token that is a function of the username and the request time, both of which the requester
+can see.
+"""
+
+    [[stages.fixes.options]]
+    correct = true
+    why = "default_token_generator signs the user state with SECRET_KEY, checks its own expiry and is invalidated by a password change. The home-made function and its helper are gone."
+    diff = '''
+--- a/accounts/views.py
++++ b/accounts/views.py
+@@ -1,8 +1,8 @@
+-import hashlib
+ from datetime import timedelta
+ 
+ from django.contrib import messages
+ from django.contrib.auth import get_user_model
++from django.contrib.auth.tokens import default_token_generator
+ from django.core.mail import send_mail
+ from django.shortcuts import render
+ from django.utils import timezone
+@@ -15,16 +15,6 @@
+ RESET_WINDOW = timedelta(minutes=30)
+ 
+ 
+-def make_reset_token(username, issued_at):
+-    return hashlib.md5(f"{username}{int(issued_at.timestamp())}".encode()).hexdigest()
+-
+-
+-def token_is_valid(user, token):
+-    since = timezone.now() - RESET_WINDOW
+-    issued = ResetRequest.objects.filter(user=user, requested_at__gte=since)
+-    return any(make_reset_token(user.username, r.requested_at) == token for r in issued)
+-
+-
+ def index(request):
+     return render(request, "accounts/index.html")
+ 
+@@ -39,7 +29,7 @@
+         if user:
+             reset = ResetRequest.objects.create(user=user, requested_at=requested_at)
+             reference = reset.pk
+-            token = make_reset_token(user.username, requested_at)
++            token = default_token_generator.make_token(user)
+             send_mail(
+                 "Your password reset token",
+                 f"Hello {user.username},\n\nUse this token on the reset page within "
+@@ -62,7 +52,7 @@
+         username = form.cleaned_data["username"].strip()
+         token = form.cleaned_data["token"].strip()
+         user = User.objects.filter(username=username, is_active=True).select_related("profile").first()
+-        if user and token_is_valid(user, token):
++        if user and default_token_generator.check_token(user, token):
+             return render(request, "accounts/reset_done.html", {
+                 "account": user,
+                 "code": user.profile.recovery_code,
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "SHA-256 is a stronger hash, but the input is the same username and Unix time the page shows. The attacker just hashes the same text with SHA-256, which the toolbox also offers."
+    diff = '''
+--- a/accounts/views.py
++++ b/accounts/views.py
+@@ -16,7 +16,7 @@
+ 
+ 
+ def make_reset_token(username, issued_at):
+-    return hashlib.md5(f"{username}{int(issued_at.timestamp())}".encode()).hexdigest()
++    return hashlib.sha256(f"{username}{int(issued_at.timestamp())}".encode()).hexdigest()
+ 
+ 
+ def token_is_valid(user, token):
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "A shorter window only limits how long the attack can be tried. The attacker requests the reset and computes the token seconds later, well inside five minutes."
+    diff = '''
+--- a/accounts/views.py
++++ b/accounts/views.py
+@@ -12,7 +12,7 @@
+ 
+ User = get_user_model()
+ 
+-RESET_WINDOW = timedelta(minutes=30)
++RESET_WINDOW = timedelta(minutes=5)
+ 
+ 
+ def make_reset_token(username, issued_at):
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "An HMAC is the right primitive, but its key here is the username, which is public. Without a secret key the attacker can still compute the same value with a few lines of script."
+    diff = '''
+--- a/accounts/views.py
++++ b/accounts/views.py
+@@ -1,4 +1,5 @@
+ import hashlib
++import hmac
+ from datetime import timedelta
+ 
+ from django.contrib import messages
+@@ -16,7 +17,8 @@
+ 
+ 
+ def make_reset_token(username, issued_at):
+-    return hashlib.md5(f"{username}{int(issued_at.timestamp())}".encode()).hexdigest()
++    stamp = str(int(issued_at.timestamp())).encode()
++    return hmac.new(username.encode(), stamp, hashlib.sha256).hexdigest()
+ 
+ 
+ def token_is_valid(user, token):
+'''

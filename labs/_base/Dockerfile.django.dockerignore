@@ -1,0 +1,13 @@
+# Used instead of a per-lab .dockerignore (BuildKit reads <Dockerfile>.dockerignore).
+# Lab metadata contains answers and must never be copied into an image.
+lab.toml
+solve.py
+compose.yml
+compose.yaml
+tests
+**/__pycache__
+**/*.pyc
+*.sqlite3
+.venv
+.env
+.dockerignore

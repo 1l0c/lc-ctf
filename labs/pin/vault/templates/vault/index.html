@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Account API</title>
+  {% include "vault/_theme.html" %}
+</head>
+<body>
+  {% include "vault/_icons.html" %}
+  <header>
+    <div class="bar">
+      <a class="brand" href="/"><svg><use href="#logo"/></svg>Account API</a>
+      <nav class="nav"><a href="/graphql"><svg><use href="#i-console"/></svg>Console</a></nav>
+    </div>
+  </header>
+  <main>
+    <div class="intro">
+      <div>
+        <h1>Account API</h1>
+        <p class="lead">The admin account is protected by a PIN. Sign in through the GraphQL API to retrieve the
+           account secret.</p>
+        <div class="card">
+          <p>Explore the schema in the <a href="/graphql">GraphiQL console</a>. The login mutation:</p>
+          <pre>mutation { login(pin: "0000") { ok flag } }</pre>
+          <p class="limit">The API is rate limited to protect the PIN.</p>
+        </div>
+      </div>
+      <div class="art">{% include "vault/_art.html" %}</div>
+    </div>
+  </main>
+</body>
+</html>

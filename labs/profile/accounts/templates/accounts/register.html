@@ -1,0 +1,24 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}Register - Team hub{% endblock %}
+
+{% block content %}
+  <div class="card auth">
+    <div class="stack" aria-hidden="true"><span class="ava"></span><span class="ava a2"></span><span class="ava a3"></span></div>
+    <h1>Create an account</h1>
+    <form method="post" action="{% url 'accounts:register' %}">
+      {% csrf_token %}
+      <label for="id_username">Username</label>
+      <input type="text" name="username" id="id_username" value="{{ form.username.value|default:'' }}"
+             autocomplete="username">
+      {% if form.username.errors %}<div class="msg error">{{ form.username.errors.0 }}</div>{% endif %}
+      <label for="id_password">Password</label>
+      <input type="password" name="password" id="id_password" autocomplete="new-password">
+      {% if form.password.errors %}<div class="msg error">{{ form.password.errors.0 }}</div>{% endif %}
+      <div class="actions">
+        <button class="button" type="submit">Register</button>
+        <a href="{% url 'accounts:login' %}">I already have an account</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

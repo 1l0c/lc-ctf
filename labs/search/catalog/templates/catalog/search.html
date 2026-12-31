@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if q %}{{ q }} - {% endif %}Office supplies</title>
+  {% include "catalog/_theme.html" %}
+</head>
+<body>
+  <header>
+    <div class="bar"><a class="brand" href="{% url 'catalog:search' %}">Office supplies</a>{% include "catalog/_nav.html" %}</div>
+  </header>
+  <main>
+    <section class="hero">
+      <h1>Find a product</h1>
+      <p class="muted">Search the catalogue by product name. Order through the facilities desk.</p>
+      <form method="get" action="{% url 'catalog:search' %}">
+        <input type="search" name="q" value="{{ q }}" placeholder="Stapler, desk, cable..." aria-label="Search">
+        <button type="submit">Search</button>
+      </form>
+    </section>
+
+    {% if error %}
+      <p class="msg error">{{ error }}</p>
+    {% elif rows %}
+      <p class="muted count">{{ rows|length }} result{{ rows|length|pluralize }}</p>
+      <table>
+        <thead><tr>{% for column in columns %}<th>{{ column }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>{% for value in row %}<td>{{ value }}</td>{% endfor %}</tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted empty">No products match "{{ q }}".</p>
+    {% endif %}
+  </main>
+</body>
+</html>

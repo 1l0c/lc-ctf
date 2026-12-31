@@ -1,0 +1,43 @@
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Local data
+*.sqlite3
+*.sqlite3-journal
+*.log
+# Written by scripts/gen_static_compose.py: contains every flag
+static-compose.json
+static-ports.txt
+platform/backend/staticfiles/
+
+# Node / Nuxt
+node_modules/
+.nuxt/
+.output/
+.data/
+dist/
+coverage/
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+*.swp
+
+# Private keys and TLS certificates
+certs/
+*.pem

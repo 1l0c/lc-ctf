@@ -1,0 +1,182 @@
+slug = "comments"
+number = 14
+title = "Comments"
+category = "Client-side"
+tag = "Stored XSS"
+difficulty = "hard"
+format = "guided"
+session1 = false
+lifetime_minutes = 15
+description = """
+A small discussion thread for the team: anyone can post a comment, and the page shows
+everyone's comments with their basic formatting.
+
+The moderators keep a note that only a signed-in moderator account can read. You cannot sign
+in as a moderator, but there is a **Report to a moderator** button that brings one to the
+thread. Make that note appear where you can read it. The flag is the note.
+"""
+source = [
+  "frontend/app/app.vue",
+  "frontend/nuxt.config.ts",
+  "board/views.py",
+  "board/urls.py",
+  "config/settings.py",
+]
+solution = """
+**Where the input is used.** The thread is a Vue single-page app. It loads the comments from
+`GET /api/comments` and renders each comment's body with `v-html` (`frontend/app/app.vue`),
+which sets the element's `innerHTML` to the stored text. A comment's body is attacker-controlled
+and is never escaped, so a comment can inject live HTML into the page of anyone who views the
+thread: stored cross-site scripting.
+
+**Why a plain `<script>` is not enough.** This is a production build, and the browser does not
+execute a `<script>` element inserted through `innerHTML`/`v-html`. Use an element with an
+event handler instead, for example `<img src=x onerror=...>`: the broken image fires `onerror`,
+which runs your JavaScript.
+
+**Reaching the flag.** The flag is served by `GET /api/admin/secret` only to an authenticated
+moderator session, and that session cookie is `HttpOnly`, so a script cannot read it from
+`document.cookie`. You do not need the cookie: your script runs *inside* the moderator's own
+browser, so it can simply call the API as the moderator and read the response. The admin bot
+cannot reach any server you control, so the data has to come back through the lab itself.
+
+**Exploit.**
+
+1. Post a comment whose body is:
+
+   ```
+   <img src=x onerror="fetch('/api/admin/secret').then(r =&gt; r.json()).then(d =&gt; fetch('/api/comments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({author:'leaked',body:d.flag})}))">
+   ```
+
+2. Press **Report to a moderator**. The app sends the admin bot to the thread. The bot signs in
+   as the moderator, opens the thread, and your `onerror` runs in its session: it fetches the
+   moderators-only flag and posts it straight back as a new comment.
+3. Reload the thread. The flag is now a comment anyone can read.
+
+**Fix.** Render the comment body as text, not as HTML: `{{ c.body }}` instead of
+`v-html="c.body"`. Vue then escapes it, so a comment can only ever show up as text. Marking the
+cookie `HttpOnly`, stripping `<script>` tags, or adding a content-security-policy that still
+allows inline event handlers each leave the injection working: the script still runs in the
+moderator's session and calls the API as the moderator.
+"""
+takeaway = """
+- Render user content as text (`{{ }}`); `v-html` runs whatever markup it is given.
+- If rich text is needed, sanitise it with an allow-list on the server.
+- Mark session cookies `HttpOnly` and add a content security policy, so one injected script does less damage.
+"""
+
+[[stages]]
+key = "main"
+title = "Read the moderators-only note"
+hint = "Anything you put in a comment is shown to everyone who opens the thread, including the moderator the Report button brings in. What runs in the moderator's browser can call the moderators-only API as the moderator."
+
+  [[stages.questions]]
+  prompt = "Which path does the thread page request to load the comments it shows?"
+  answer_type = "path"
+  answers = ["/api/comments"]
+  format_hint = "A URL path"
+  hint = "Look at what the page fetches when it loads in frontend/app/app.vue."
+
+  [[stages.questions]]
+  prompt = "Which path returns the value that only a signed-in moderator may read?"
+  answer_type = "path"
+  answers = ["/api/admin/secret"]
+  format_hint = "A URL path"
+  hint = "board/urls.py lists the API routes; one of them is checked against the moderator session in board/views.py."
+
+  [[stages.questions]]
+  prompt = "How many comments does the thread show when the lab starts?"
+  answer_type = "number"
+  answers = ["3"]
+  format_hint = "A number"
+  hint = "Open the running thread and count the comments that are already there."
+
+  [[stages.fixes]]
+  prompt = "Which change stops a comment from running code in a reader's browser, while normal comments still work?"
+  explanation = """
+The body of a comment is attacker-controlled, and the page renders it with `v-html`, which
+inserts it as HTML. The fix is to render it as text with `{{ }}` so Vue escapes it; a comment
+can then only ever appear as text. The other options each leave the injected handler running in
+the moderator's browser, where it calls the moderators-only API as the moderator: an `HttpOnly`
+cookie does not stop a same-origin API call, a filter that removes `<script>` does not touch an
+`<img onerror>`, and a policy that keeps `'unsafe-inline'` still allows inline event handlers.
+"""
+
+    [[stages.fixes.options]]
+    correct = true
+    why = "Rendering the body with {{ }} makes Vue escape it, so a comment is shown as text and can no longer inject an element or an event handler. Normal comments still display correctly."
+    diff = '''
+--- a/frontend/app/app.vue
++++ b/frontend/app/app.vue
+@@ -79,8 +79,7 @@
+           <span class="who">{{ c.author }}</span>
+           <span class="when">{{ c.created }}</span>
+         </header>
+-        <!-- Render the comment so basic formatting (bold, links) shows through. -->
+-        <div class="body" v-html="c.body"></div>
++        <div class="body">{{ c.body }}</div>
+       </article>
+       <p v-if="loaded && comments.length === 0" class="empty">No comments yet.</p>
+     </section>
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "The session cookie is already HttpOnly, and that is not what the attack relies on: the script runs in the moderator's browser and calls /api/admin/secret as the moderator, which needs no access to the cookie value. The injection still runs."
+    diff = '''
+--- a/config/settings.py
++++ b/config/settings.py
+@@ -53,3 +53,4 @@
+ CSRF_COOKIE_NAME = "comments_csrf"
+ SESSION_COOKIE_SAMESITE = "Lax"
+ CSRF_COOKIE_SAMESITE = "Lax"
++SESSION_COOKIE_HTTPONLY = True
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "Stripping <script> blocks does nothing to an <img src=x onerror=...> comment: the body is still inserted as HTML with v-html, the broken image still fires onerror, and the handler still runs."
+    diff = '''
+--- a/frontend/app/app.vue
++++ b/frontend/app/app.vue
+@@ -15,6 +15,11 @@
+ const reportState = ref('')
+ const loaded = ref(false)
+
++function sanitize(html: string) {
++  // Remove any <script> blocks before the comment is rendered.
++  return html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
++}
++
+ async function loadComments() {
+   const res = await fetch('/api/comments')
+   comments.value = await res.json()
+@@ -80,7 +85,7 @@
+           <span class="when">{{ c.created }}</span>
+         </header>
+         <!-- Render the comment so basic formatting (bold, links) shows through. -->
+-        <div class="body" v-html="c.body"></div>
++        <div class="body" v-html="sanitize(c.body)"></div>
+       </article>
+       <p v-if="loaded && comments.length === 0" class="empty">No comments yet.</p>
+     </section>
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "This policy keeps 'unsafe-inline' in script-src, which is exactly what allows an inline onerror handler to run, and it allows same-origin fetches, so the script still reads the flag and posts it back. A content-security-policy only helps here if it forbids inline handlers."
+    diff = '''
+--- a/frontend/nuxt.config.ts
++++ b/frontend/nuxt.config.ts
+@@ -19,6 +19,10 @@
+         { charset: 'utf-8' },
+         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+         { name: 'referrer', content: 'same-origin' },
++        {
++          'http-equiv': 'Content-Security-Policy',
++          content: "default-src 'self'; script-src 'self' 'unsafe-inline'; img-src 'self' data:",
++        },
+       ],
+     },
+   },
+'''

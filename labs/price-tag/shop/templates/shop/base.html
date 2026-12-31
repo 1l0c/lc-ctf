@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Rewards shop{% endblock %}</title>
+  {% include "shop/_theme.html" %}
+</head>
+<body>
+  {% include "shop/_sprite.html" %}
+  <header class="site-header">
+    <div class="bar">
+      <a class="brand" href="{% url 'shop:index' %}"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg>Rewards shop</a>
+      <div class="account">
+        <span class="wallet">
+          <svg class="ico" aria-hidden="true"><use href="#i-coin"/></svg>
+          <span class="balance">Balance: <strong>{{ wallet.balance }} points</strong></span>
+        </span>
+        <span class="avatar" aria-hidden="true"><svg><use href="#i-user"/></svg></span>
+      </div>
+    </div>
+  </header>
+  <main{% if product %} class="page-product"{% endif %}>
+    {% for message in messages %}
+      <div class="msg {{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+    {% if product %}
+      <div class="showcase">{% include "shop/_product_art.html" with slug=product.slug %}</div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site-footer">
+    <span class="foot"><svg aria-hidden="true"><use href="#logo"/></svg>Rewards shop</span>
+  </footer>
+</body>
+</html>

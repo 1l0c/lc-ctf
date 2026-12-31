@@ -1,0 +1,26 @@
+# Throwaway test lab whose healthcheck never passes: used to test start_failed.
+services:
+  app:
+    image: ctf-lab-sample-basic:latest
+    environment:
+      CTF_FLAGS: ${CTF_FLAGS}
+      CTF_TEAM_ID: ${CTF_TEAM_ID}
+      LAB_SLUG: sample-broken
+    networks:
+      team:
+        aliases: ["${CTF_ALIAS}"]
+    healthcheck:
+      test: ["CMD", "false"]
+      interval: 1s
+      timeout: 1s
+      retries: 2
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    restart: "no"
+
+networks:
+  team:
+    external: true
+    name: ${CTF_NETWORK}

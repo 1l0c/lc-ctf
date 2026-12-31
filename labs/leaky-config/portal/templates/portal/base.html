@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Operations portal{% endblock %}</title>
+  {% include "portal/_theme.html" %}
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <a class="brand" href="{% url 'portal:index' %}">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect x="1" y="1" width="30" height="30" rx="9" fill="#0e2a36" stroke="#22d3ee" stroke-opacity=".55"/>
+          <path d="M6 17h5l2.5-7 4.5 12 2.5-5H26" fill="none" stroke="#22d3ee" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>Operations portal</a>
+      {% if username %}
+        <nav>
+          <a class="active" href="{% url 'portal:console' %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M8.5 21h7M12 17v4M7.5 12.5l3-3 2.5 2 3.5-3.5"/></svg>Console</a>
+        </nav>
+      {% endif %}
+      {% block who %}{% endblock %}
+    </div>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

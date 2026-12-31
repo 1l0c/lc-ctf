@@ -1,0 +1,39 @@
+# Started by the spawner as:
+#   docker compose -p ctf-audit-log-t<team_id> -f labs/audit-log/compose.yml up -d --no-build --wait
+# with CTF_FLAGS, CTF_TEAM_ID, CTF_NETWORK, CTF_ALIAS and CTF_PUBLIC_PORT set.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: ../_base/Dockerfile.django
+      additional_contexts:
+        lab_base: ../_base
+    image: ctf-lab-audit-log:latest
+    environment:
+      CTF_FLAGS: ${CTF_FLAGS:-}
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    healthcheck:
+      test: ["CMD", "/usr/bin/env", "-u", "CTF_FLAGS", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
+    networks:
+      team:
+        aliases:
+          - ${CTF_ALIAS:-app}
+
+networks:
+  team:
+    name: ${CTF_NETWORK:-ctf-team-unset}
+    external: true

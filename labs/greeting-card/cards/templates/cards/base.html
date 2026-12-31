@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Greeting cards{% endblock %}</title>
+  <style>
+    :root { --bg:#fbf5f1; --card:#fff; --text:#35212b; --muted:#77616c; --line:#ecdcd9;
+            --accent:#a8324f; --accent-dark:#8c2640; --accent-soft:#fbe8eb;
+            --gold:#b98a3c; --gold-light:#e3c98f; --ivory:#fffdf7;
+            --err-bg:#fdecec; --err:#8f2424;
+            --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--text);
+           font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+    .sprite { position:absolute; width:0; height:0; overflow:hidden; }
+
+    /* Shell */
+    header { background:var(--card); border-bottom:1px solid var(--line); }
+    .bar, main { max-width:1080px; margin:0 auto; padding:0 24px; }
+    .bar { display:flex; align-items:center; height:64px; }
+    .brand { display:inline-flex; align-items:center; gap:12px; color:var(--text); text-decoration:none;
+             font:600 19px/1 var(--serif); letter-spacing:.01em; border-radius:8px; }
+    .brand svg { width:34px; height:34px; flex:none; }
+    .brand:focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
+    main { padding-top:40px; padding-bottom:64px; }
+
+    /* Studio layout */
+    .studio { display:grid; grid-template-columns:minmax(0,400px) minmax(0,1fr);
+              grid-template-rows:auto auto 1fr; column-gap:56px; }
+    .intro { grid-column:1; grid-row:1; padding-top:28px; }
+    .studio > .msg { grid-column:1; grid-row:2; }
+    .composer { grid-column:1; grid-row:3; align-self:start; }
+    .stage { grid-column:2; grid-row:1 / -1; }
+
+    h1 { font:600 36px/1.15 var(--serif); letter-spacing:-.01em; margin:0 0 12px; }
+    p.lead { color:var(--muted); margin:0 0 28px; }
+
+    /* Form */
+    .card { background:var(--card); border:1px solid var(--line); border-radius:16px;
+            padding:24px; box-shadow:0 1px 2px rgba(90,40,50,.04), 0 12px 28px -18px rgba(120,50,70,.25); }
+    label { display:block; margin:18px 0 6px; font-size:13px; font-weight:600; color:var(--text); }
+    form > label:first-of-type { margin-top:0; }
+    input[type=text], textarea { display:block; width:100%; padding:11px 13px; font:inherit; color:var(--text);
+        background:#fffdfc; border:1px solid #e2cfcc; border-radius:10px;
+        transition:border-color .15s, box-shadow .15s; }
+    textarea { resize:vertical; min-height:120px; }
+    input[type=text]:hover, textarea:hover { border-color:#cfb1b0; }
+    input[type=text]:focus, textarea:focus { outline:0; border-color:var(--accent);
+        box-shadow:0 0 0 3px rgba(168,50,79,.16); }
+    .help { color:var(--muted); font-size:13px; margin:8px 0 0; }
+    .button { display:block; width:100%; background:var(--accent); color:#fff; border:0;
+              border-radius:10px; padding:12px 18px; font:inherit; font-weight:600; cursor:pointer;
+              margin-top:22px; box-shadow:0 6px 14px -8px rgba(168,50,79,.7);
+              transition:background-color .15s, box-shadow .15s; }
+    .button:hover { background:var(--accent-dark); }
+    .button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+    .msg.error { background:var(--err-bg); color:var(--err); border:1px solid #f3cfcf; border-radius:10px;
+                 padding:11px 14px; margin-bottom:16px; font-size:14px; overflow-wrap:anywhere; }
+
+    /* Preview */
+    .stage { display:flex; align-items:center; justify-content:center; min-height:640px; padding:44px 32px;
+             border-radius:24px; border:1px solid #f1dcd9;
+             background:radial-gradient(circle at 22% 12%, #fff6f3 0, rgba(255,246,243,0) 55%),
+                        linear-gradient(155deg, #f9e2e5, #f6e4d3); }
+    .stage-art { display:block; width:min(100%,440px); height:auto; }
+    .sheet { position:relative; width:min(100%,380px); }
+    .sheet::before { content:""; position:absolute; inset:6px -4px -2px 4px; border-radius:6px;
+                     background:#f0c3cb; transform:rotate(-4deg);
+                     box-shadow:0 14px 30px -16px rgba(120,50,70,.45); }
+    .greeting { position:relative; display:flex; flex-direction:column; align-items:center;
+                min-height:520px; padding:46px 42px 42px; text-align:center;
+                background:var(--ivory); border-radius:6px;
+                box-shadow:0 1px 2px rgba(90,40,50,.10), 0 22px 44px -18px rgba(120,50,70,.38); }
+    .greeting::before, .greeting::after { content:""; position:absolute; pointer-events:none; border-radius:3px; }
+    .greeting::before { inset:12px; border:1.5px solid var(--gold-light); }
+    .greeting::after { inset:17px; border:1px solid #f0e2c2; }
+    .greeting .spray { display:block; width:236px; max-width:100%; height:auto; margin:0 0 8px; }
+    .greeting .to { font:italic 25px/1.3 var(--serif); color:var(--accent); margin:auto 0 16px;
+                    max-width:100%; overflow-wrap:anywhere; }
+    .greeting .body { font:19px/1.6 var(--serif); color:var(--text); max-width:100%; overflow-wrap:anywhere; }
+    .greeting .sign { font:italic 15px/1.4 var(--serif); color:var(--muted); margin:auto 0 0; padding-top:32px; }
+    .greeting .sign::before { content:""; display:block; width:64px; height:9px; margin:0 auto 16px;
+        background:linear-gradient(var(--gold-light),var(--gold-light)) left center / 24px 1px no-repeat,
+                   linear-gradient(var(--gold-light),var(--gold-light)) right center / 24px 1px no-repeat,
+                   radial-gradient(circle, var(--gold) 0 2.5px, transparent 3px) center / 9px 9px no-repeat; }
+
+    @media (max-width: 880px) {
+      .bar, main { padding-left:16px; padding-right:16px; }
+      main { padding-top:24px; padding-bottom:40px; }
+      .studio { display:flex; flex-direction:column; }
+      .intro { padding-top:0; }
+      h1 { font-size:29px; }
+      p.lead { margin-bottom:20px; }
+      .stage { order:3; min-height:0; padding:28px 18px; margin-top:20px; border-radius:18px; }
+      .studio.has-card .stage { order:0; margin:0 0 20px; }
+      .studio.has-card .composer { order:1; }
+      .card { padding:18px; }
+      .greeting { min-height:440px; padding:38px 30px 34px; }
+      .stage-art { width:min(100%,300px); }
+    }
+  </style>
+</head>
+<body>
+  {% include "cards/_sprite.html" %}
+  <header><div class="bar"><a class="brand" href="{% url 'cards:preview' %}"><svg viewBox="0 0 34 34" aria-hidden="true"><use href="#gc-mark"/></svg>Greeting cards</a></div></header>
+  <main>{% block content %}{% endblock %}</main>
+</body>
+</html>

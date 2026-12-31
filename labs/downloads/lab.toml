@@ -1,0 +1,176 @@
+slug = "downloads"
+number = 7
+title = "Downloads"
+category = "Injection"
+tag = "Path traversal"
+difficulty = "easy"
+format = "guided"
+session1 = true
+lifetime_minutes = 15
+description = """
+The company documents page lets everyone download policies, templates and calendars. The
+files live in a documents folder on the server; next to it is an internal folder for finance
+and HR exports that is never published (see the storage settings).
+
+The flag is in `flag.txt` in that internal folder. Read it.
+"""
+source = [
+  "documents/views.py",
+  "documents/urls.py",
+  "documents/templates/documents/index.html",
+  "config/settings.py",
+]
+solution = """
+**Where the input enters.** Every *Download* link points to `/download/?file=<name>`. The
+`download` view reads `request.GET["file"]` and builds the path with
+`os.path.join(settings.DOCUMENTS_DIR, name)`, then opens it.
+
+**What is missing.** Nothing checks that the final path is still inside `DOCUMENTS_DIR`.
+`os.path.join` simply glues strings together, so `..` segments climb out of the folder, and
+if the name is an absolute path, `os.path.join` throws the base directory away altogether.
+`config/settings.py` shows the layout: documents in `/tmp/storage/documents/`, internal
+files in `/tmp/storage/internal/`.
+
+**Exploit (browser only).**
+
+1. Click a *Download* link; the address is `/download/?file=<name>`, for example
+   `/download/?file=staff-handbook.txt` for the staff handbook.
+2. Change the parameter to `../internal/flag.txt`:
+   `/download/?file=../internal/flag.txt`. The browser does not touch `../` inside a query
+   string, so the server receives it as typed. The flag is shown as plain text.
+3. The absolute path works too: `/download/?file=/tmp/storage/internal/flag.txt`.
+
+Any file the app user can read is exposed the same way, for example `/etc/passwd`
+(`/download/?file=/etc/passwd`). If the browser offers to save a file instead of showing it,
+read it from the developer console with
+`await (await fetch("/download/?file=/etc/passwd")).text()`.
+
+**Fix.** Canonicalise first, then check: resolve the joined path with `os.path.realpath`
+(which removes `..` and follows symbolic links) and require that it is still inside the
+resolved base directory, for example with `os.path.commonpath`. Better still, do not take
+paths from the client at all: look the document up in the database (`Document.objects.get`)
+and serve its stored file name. Removing `../` once, rejecting a leading slash or checking
+the extension each block one payload and leave others open.
+"""
+takeaway = """
+- Do not join user input into a file path: `../` walks out of the folder.
+- Resolve the final path and check it is still inside the allowed directory, or serve files by an ID looked up in the database.
+- Run the application with access to only the files it has to serve.
+"""
+
+[[stages]]
+key = "main"
+title = "Read the internal file"
+hint = "Look at the address of a Download link, then at how the view turns that value into a path on disk. What happens to two dots (..) in that value?"
+
+  [[stages.questions]]
+  prompt = "Which view function opens the requested file?"
+  answer_type = "identifier"
+  answers = ["download"]
+  format_hint = "A Python function name"
+  hint = "documents/urls.py maps each address to a view in documents/views.py."
+
+  [[stages.questions]]
+  prompt = "Which function builds the file's path from the documents directory and the requested name?"
+  answer_type = "identifier"
+  answers = ["os.path.join", "join"]
+  format_hint = "A Python function name"
+  hint = "Inside that view, look for the call that combines the documents directory with the requested name."
+
+  [[stages.questions]]
+  prompt = "Use the download page to read the server's user list, /etc/passwd. What is the numeric user id of the account named app?"
+  answer_type = "number"
+  answers = ["10001"]
+  format_hint = "A number"
+  hint = "Each line of that file reads name:password:user id:group id."
+
+  [[stages.fixes]]
+  prompt = "Which change fixes the vulnerability?"
+  explanation = """
+A path built from user input must be checked after it has been put together and resolved,
+not before: the question is "where does this path actually point?", not "does the input look
+dangerous?". Resolving with `os.path.realpath` and requiring the result to stay under the
+resolved `DOCUMENTS_DIR` handles `..`, absolute paths and symbolic links at once. Filters on
+the raw string (removing `../`, refusing a leading slash, allowing some extensions) each
+stop one payload and miss others.
+"""
+
+    [[stages.fixes.options]]
+    correct = true
+    why = "The final path is resolved (`..` and symbolic links removed; an absolute name replaces the base, as before) and must still lie inside the resolved documents directory. Whatever the name contains, a path that ends up elsewhere is refused with 404."
+    diff = '''
+--- a/documents/views.py
++++ b/documents/views.py
+@@ -13,7 +13,10 @@
+ 
+ def download(request):
+     name = request.GET.get("file", "")
+-    path = os.path.join(settings.DOCUMENTS_DIR, name)
++    base = os.path.realpath(settings.DOCUMENTS_DIR)
++    path = os.path.realpath(os.path.join(base, name))
++    if os.path.commonpath([base, path]) != base:
++        raise Http404("Document not found")
+     try:
+         handle = open(path, "rb")
+     except OSError:
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "`replace` runs once over the string, so `....//internal/flag.txt` becomes `../internal/flag.txt` after the replacement. An absolute path such as `/tmp/storage/internal/flag.txt` contains no `../` at all and still makes `os.path.join` drop the base directory."
+    diff = '''
+--- a/documents/views.py
++++ b/documents/views.py
+@@ -13,6 +13,8 @@
+ 
+ def download(request):
+     name = request.GET.get("file", "")
++    # Remove any attempt to climb out of the documents directory.
++    name = name.replace("../", "")
+     path = os.path.join(settings.DOCUMENTS_DIR, name)
+     try:
+         handle = open(path, "rb")
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "This stops the absolute-path trick only. `../internal/flag.txt` does not start with a slash and still climbs out of the documents directory."
+    diff = '''
+--- a/documents/views.py
++++ b/documents/views.py
+@@ -13,6 +13,8 @@
+ 
+ def download(request):
+     name = request.GET.get("file", "")
++    if name.startswith(("/", "\\")):
++        raise Http404("Document not found")
+     path = os.path.join(settings.DOCUMENTS_DIR, name)
+     try:
+         handle = open(path, "rb")
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "The extension says nothing about the folder. `../internal/flag.txt` ends in `.txt` and passes, as does any other file outside the documents directory with an allowed extension."
+    diff = '''
+--- a/documents/views.py
++++ b/documents/views.py
+@@ -6,6 +6,8 @@
+ 
+ from .models import Document
+ 
++ALLOWED_EXTENSIONS = (".txt", ".csv", ".md", ".pdf")
++
+ 
+ def index(request):
+     return render(request, "documents/index.html", {"documents": Document.objects.all()})
+@@ -13,6 +15,8 @@
+ 
+ def download(request):
+     name = request.GET.get("file", "")
++    if not name.lower().endswith(ALLOWED_EXTENSIONS):
++        raise Http404("Document not found")
+     path = os.path.join(settings.DOCUMENTS_DIR, name)
+     try:
+         handle = open(path, "rb")
+'''

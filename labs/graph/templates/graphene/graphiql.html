@@ -1,0 +1,45 @@
+<!--
+Local copy of graphene-django's GraphiQL template (graphene_django/templates/graphene/graphiql.html).
+The scripts are served by this project instead of a CDN; see config/graphiql.py.
+-->
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>GraphiQL - Team notes API</title>
+  <style>
+    html, body, #editor {
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      width: 100%;
+    }
+  </style>
+  <link href="{% url 'graphiql-asset' 'graphiql.min.css' %}"
+        integrity="{{graphiql_css_sri}}"
+        rel="stylesheet" />
+  <script src="{% url 'graphiql-asset' 'fetch.umd.js' %}"
+          integrity="{{whatwg_fetch_sri}}"></script>
+  <script src="{% url 'graphiql-asset' 'react.production.min.js' %}"
+          integrity="{{react_sri}}"></script>
+  <script src="{% url 'graphiql-asset' 'react-dom.production.min.js' %}"
+          integrity="{{react_dom_sri}}"></script>
+  <script src="{% url 'graphiql-asset' 'graphiql.min.js' %}"
+          integrity="{{graphiql_sri}}"></script>
+  <script src="{% url 'graphiql-asset' 'subscriptions-transport-ws.js' %}"
+          integrity="{{subscriptions_transport_ws_sri}}"></script>
+</head>
+<body>
+  <div id="editor"></div>
+  {% csrf_token %}
+  <script type="application/javascript">
+    window.GRAPHENE_SETTINGS = {
+    {% if subscription_path %}
+      subscriptionPath: "{{subscription_path}}",
+    {% endif %}
+      graphiqlHeaderEditorEnabled: {{ graphiql_header_editor_enabled|yesno:"true,false" }},
+    };
+  </script>
+  <script src="{% url 'graphiql-asset' 'graphene-graphiql.js' %}"></script>
+</body>
+</html>

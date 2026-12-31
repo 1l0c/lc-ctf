@@ -1,0 +1,24 @@
+{% extends "members/base.html" %}
+
+{% block title %}Programme - Lunch talks{% endblock %}
+
+{% block content %}
+  <h1 class="page-title">Programme</h1>
+  <div class="card programme">
+    <table>
+      <thead><tr><th>When</th><th>Talk</th><th>Speaker</th><th>Room</th></tr></thead>
+      <tbody>
+        {% for talk in talks %}
+          <tr>
+            <td><span class="when"><span class="cal" aria-hidden="true"><b>{{ talk.starts_at|date:"M" }}</b><i>{{ talk.starts_at|date:"j" }}</i></span>{{ talk.starts_at|date:"D j M, H:i" }}</span></td>
+            <td><span class="talk">{% include "members/_talk_art.html" %}<span class="talk-title">{{ talk.title }}</span></span></td>
+            <td><span class="person">{% with name=talk.speaker.split %}<span class="av av-{% cycle '1' '2' '3' '4' '5' %}" aria-hidden="true">{{ name.0|slice:":1" }}{{ name.1|slice:":1" }}</span>{% endwith %}{{ talk.speaker }}</span></td>
+            <td><span class="room"><svg aria-hidden="true"><use href="#i-pin"/></svg>{{ talk.room }}</span></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4" class="muted empty"><svg aria-hidden="true"><use href="#art-plate"/></svg>No talks scheduled yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

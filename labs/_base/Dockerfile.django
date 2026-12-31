@@ -1,0 +1,46 @@
+# syntax=docker/dockerfile:1
+#
+# Shared image for the Django labs. Built from a lab folder:
+#
+#   build:
+#     context: .
+#     dockerfile: ../_base/Dockerfile.django
+#     additional_contexts:
+#       lab_base: ../_base
+#
+# Files that must never reach the image (lab.toml, solve.py, compose.yml, tests/)
+# are excluded by Dockerfile.django.dockerignore next to this file.
+
+FROM python:3.14-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_ROOT_USER_ACTION=ignore
+
+RUN pip install Django==6.0.6 gunicorn==23.0.0
+
+RUN groupadd --system --gid 10001 app \
+ && useradd --system --uid 10001 --gid app --no-create-home \
+            --home-dir /nonexistent --shell /usr/sbin/nologin app
+
+WORKDIR /app
+
+# Optional per-lab dependencies. manage.py is always present, so the glob may match nothing.
+# A lab that ships local wheels (for an invented package, e.g. the supply-chain lab) puts them
+# in wheels/ and installs them from requirements.txt with `--no-index --find-links ./wheels`.
+# The bracket glob copies that folder's contents when present and matches nothing otherwise.
+COPY manage.py requirements.tx[t] /app/
+COPY wheel[s] /app/wheels/
+RUN if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+
+COPY --from=lab_base --chmod=0755 entrypoint.sh /usr/local/bin/lab-entrypoint
+
+# Source is owned by root and read-only for the app user.
+COPY . /app
+RUN python -m compileall -q /app
+
+USER 10001:10001
+EXPOSE 8000
+ENTRYPOINT ["/usr/local/bin/lab-entrypoint"]

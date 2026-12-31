@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Product reviews</title>
+  {% include "reviews/_theme.html" %}
+</head>
+<body>
+  {% include "reviews/_icons.html" %}
+  <header><div class="bar">
+    <span class="brand"><svg aria-hidden="true"><use href="#i-logo"/></svg>Product reviews</span>
+    <a class="bar-link" href="#leave-a-review">Leave a review</a>
+  </div></header>
+  <main>
+    <div class="product">
+      <div class="product-art"><svg aria-hidden="true"><use href="#art-mug"/></svg></div>
+      <div>
+        <h1>Mug — customer reviews</h1>
+        <p class="lead">Customers leave reviews below. The team publishes an AI summary for the public newsletter.</p>
+      </div>
+    </div>
+
+    <div class="layout">
+      <div class="feed">
+        {% if summary %}
+          <section class="block digest">
+            <h2><svg aria-hidden="true"><use href="#i-spark"/></svg>Published summary</h2>
+            <div class="card summary">{{ summary_html }}</div>
+          </section>
+        {% endif %}
+
+        <section class="block">
+          <h2>Reviews</h2>
+          <div class="reviews">
+            {% for r in reviews %}
+              <div class="review">
+                <span class="avatar" aria-hidden="true">{{ r.author|slice:":1"|upper }}</span>
+                <div class="card"><div class="who">{{ r.author }}</div>{{ r.body }}</div>
+              </div>
+            {% empty %}<p class="lead">No reviews yet.</p>{% endfor %}
+          </div>
+        </section>
+      </div>
+
+      <aside class="side">
+        <section class="block" id="leave-a-review">
+          <h2>Leave a review</h2>
+          <div class="card">
+            <form method="post" action="{% url 'reviews:index' %}">
+              {% csrf_token %}
+              <label for="author">Name</label>
+              <input type="text" id="author" name="author" placeholder="your name">
+              <label for="body">Review</label>
+              <textarea id="body" name="body" rows="3"></textarea>
+              <button class="button" type="submit">Post review</button>
+            </form>
+          </div>
+        </section>
+
+        <section class="block tools">
+          <h2>Team tools</h2>
+          <div class="card">
+            <form method="post" action="{% url 'reviews:summarize' %}">
+              {% csrf_token %}
+              <button class="button" type="submit">Run team summary</button>
+            </form>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Staff portal{% endblock %}</title>
+  {% block head %}{% endblock %}
+  {% include "accounts/_theme.html" %}
+</head>
+<body>
+  {% include "accounts/_icons.html" %}
+  <header>
+    <div class="bar">
+      <a class="brand" href="{% url 'accounts:home' %}"><svg class="logo"><use href="#logo"/></svg>Staff portal</a>
+      {% if user.is_authenticated %}
+        <nav class="nav">
+          <a{% if request.resolver_match.url_name == 'account' %} class="on"{% endif %} href="{% url 'accounts:account' %}"><svg class="ico"><use href="#i-user"/></svg>Account</a>
+          <a{% if request.resolver_match.url_name == 'change_password' %} class="on"{% endif %} href="{% url 'accounts:change_password' %}"><svg class="ico"><use href="#i-lock"/></svg>Password</a>
+        </nav>
+      {% endif %}
+      <span class="who">
+        {% if user.is_authenticated %}
+          <span class="avatar">{% include "accounts/_initials.html" %}</span>
+          <span class="who-name">Signed in as <strong>{{ user.username }}</strong></span>
+          <form method="post" action="{% url 'accounts:logout' %}">
+            {% csrf_token %}
+            <button class="link" type="submit">Sign out</button>
+          </form>
+        {% else %}
+          <a href="{% url 'accounts:login' %}">Sign in</a>
+        {% endif %}
+      </span>
+    </div>
+  </header>
+  <main>
+    {% for message in messages %}
+      <div class="msg {{ message.tags }}"><svg class="ico"><use href="#i-{{ message.tags }}"/></svg>{{ message }}</div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

@@ -1,0 +1,44 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}Share a link - Team hub{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h1>Share a link with the administrator</h1>
+    <p class="muted">
+      Paste a link to something on the hub and the administrator will open it in their browser
+      to take a look. You can use a full address or just a path such as
+      <code>/dashboard/</code>.
+    </p>
+    <form method="post" action="{% url 'accounts:share' %}">
+      {% csrf_token %}
+      <label for="id_url">Link</label>
+      <input type="text" name="url" id="id_url" placeholder="/share/" autocomplete="off">
+      <div class="actions">
+        <button class="button" type="submit">Send to the administrator</button>
+      </div>
+    </form>
+    <div id="status">Checking the review service&hellip;</div>
+  </div>
+
+  <script>
+    const statusBox = document.getElementById("status");
+    async function poll() {
+      try {
+        const res = await fetch("{% url 'accounts:api_bot_status' %}", {headers: {"Accept": "application/json"}});
+        const data = await res.json();
+        const last = (data.visits || [])[0];
+        if (!last) {
+          statusBox.textContent = "The administrator has not opened any link yet.";
+        } else {
+          // last.url is participant-supplied: render as text, never as HTML.
+          statusBox.textContent = "Latest: " + last.state + " — " + last.reason;
+        }
+      } catch (e) {
+        statusBox.textContent = "The review service is unavailable right now.";
+      }
+    }
+    poll();
+    setInterval(poll, 2000);
+  </script>
+{% endblock %}

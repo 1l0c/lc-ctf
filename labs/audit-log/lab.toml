@@ -1,0 +1,205 @@
+slug = "audit-log"
+number = 22
+title = "Audit log"
+category = "Integrity and logging"
+tag = "Sensitive data in logs"
+difficulty = "easy"
+format = "guided"
+session1 = true
+lifetime_minutes = 15
+description = """
+The staff portal is where employees see their account and the notes their team shares with
+them. Forgot your password? The portal emails you a one-time link that signs you in so you
+can pick a new one.
+
+You have a guest account: username `visitor`, password `visitor-2026`. The administrator's
+account is `admin`, and the flag is in the admin's notes. Sign in as the admin without
+knowing their password, and without access to their mailbox.
+"""
+source = [
+  "accounts/views.py",
+  "accounts/urls.py",
+  "accounts/middleware.py",
+  "accounts/models.py",
+  "config/settings.py",
+]
+solution = """
+**Where the secret goes.** `forgot_password` creates a strong random token
+(`secrets.token_urlsafe(32)`), builds `reset_url` from it and emails it to the account owner.
+The token itself is fine. But the next line writes the same `reset_url` into the `audit`
+logger, which `config/settings.py` sends to `/tmp/audit.log`.
+
+**Who can read it.** `accounts/urls.py` maps `ops/logs/` to `log_viewer`, which shows the last
+200 lines of that file. Nothing on the site links to it, and nothing checks who is asking: it
+has no `login_required`, no staff check. Anyone who reads `urls.py`, or guesses the path, can
+read every reset link the portal has sent.
+
+**Exploit (browser only).**
+
+1. Open the portal, click *Forgot your password?*, enter `admin` and submit.
+2. Open `/ops/logs/` on the same host and port. The newest lines include
+   `password reset email sent user=admin ... link=http://.../password-reset/confirm/?token=...`.
+3. Open that link (copy it into the address bar). The token is valid, so the portal signs you
+   in as `admin` and shows the account page; the flag is in the note *Break-glass code*.
+   You do not need to change the password.
+
+The older line for `priya` in the log shows the same pattern; that link was already used.
+
+**Fix.** A reset token is a password for the next 30 minutes: never write it, or a link
+containing it, to a log. Log the event and the user instead. Then treat the logs as sensitive
+data and give the viewer real access control (staff only). Renaming the URL, encoding the
+token or lowering its log level all leave a working token in a file somebody can read.
+"""
+takeaway = """
+- Keep secrets out of logs: tokens, passwords and reset links do not belong there.
+- Restrict who can read logs; they describe everything the application does.
+- Review what a log line contains before adding it, the same way you review an API response.
+"""
+
+[[stages]]
+key = "main"
+title = "Sign in as the admin"
+hint = "Follow the reset link after it is created: every place the code writes it to, and who can read that place."
+
+  [[stages.questions]]
+  prompt = "Which view function displays the log file?"
+  answer_type = "identifier"
+  answers = ["log_viewer"]
+  format_hint = "A Python function name"
+  hint = "accounts/urls.py lists which view answers each address."
+
+  [[stages.questions]]
+  prompt = "Which local variable in the forgot-password view holds the value that should never have been written to the log?"
+  answer_type = "identifier"
+  answers = ["reset_url"]
+  format_hint = "A Python variable name"
+  hint = "Read the forgot-password view in accounts/views.py and look at what it hands to the logger."
+
+  [[stages.questions]]
+  prompt = "How many characters long is the token in a reset link?"
+  answer_type = "number"
+  answers = ["43"]
+  format_hint = "A number"
+  hint = "Request a password reset in the running lab, then look at the link it produces."
+
+  [[stages.fixes]]
+  prompt = "Which change fixes the vulnerability?"
+  explanation = """
+Anyone holding a valid reset link can take over the account, so the link is as sensitive as a
+password. The fix is to stop writing it to the log at all (the user name is enough to trace
+the event) and to restrict the log viewer to staff, since logs collect other personal data
+too. The other options keep a usable token in the log: a hidden URL is still in `urls.py`,
+base64 is an encoding anyone can reverse, and a DEBUG line is written when the logger's level
+is DEBUG, which it is.
+"""
+
+    [[stages.fixes.options]]
+    correct = true
+    why = "The link and its token never reach the log, so there is nothing to steal from it, and the viewer now needs a staff account."
+    diff = '''
+--- a/accounts/views.py
++++ b/accounts/views.py
+@@ -6,7 +6,7 @@
+ from django.conf import settings
+ from django.contrib import messages
+ from django.contrib.auth import get_user_model, login, update_session_auth_hash
+-from django.contrib.auth.decorators import login_required
++from django.contrib.auth.decorators import login_required, user_passes_test
+ from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
+ from django.core.mail import send_mail
+ from django.shortcuts import redirect, render
+@@ -46,8 +46,7 @@
+                 "minutes": int(RESET_LINK_LIFETIME.total_seconds() // 60),
+             })
+             send_mail("Your password reset link", body, None, [user.email])
+-            audit.info("password reset email sent user=%s to=%s link=%s",
+-                       user.username, user.email, reset_url)
++            audit.info("password reset email sent user=%s to=%s", user.username, user.email)
+         # Same answer whether or not the account exists.
+         messages.success(request, "If that account exists, we have emailed it a reset link.")
+         return redirect("accounts:login")
+@@ -99,6 +98,7 @@
+     return render(request, "accounts/change_password.html", {"form": form})
+ 
+ 
++@user_passes_test(lambda user: user.is_staff)
+ def log_viewer(request):
+     try:
+         with open(settings.AUDIT_LOG_FILE, encoding="utf-8", errors="replace") as fh:
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "Hiding a URL is not access control. The new path is in `urls.py`, which anyone reviewing or leaking the code can read, and the page still shows working reset links to whoever opens it."
+    diff = '''
+--- a/accounts/templates/accounts/logs.html
++++ b/accounts/templates/accounts/logs.html
+@@ -2,6 +2,8 @@
+ 
+ {% block title %}Audit log - Staff portal{% endblock %}
+ 
++{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
++
+ {% block content %}
+   <h1>Audit log</h1>
+   <p class="muted">Newest first, last {{ limit }} lines. For operators: use this page to trace
+--- a/accounts/urls.py
++++ b/accounts/urls.py
+@@ -14,5 +14,5 @@
+     path("password-reset/confirm/", views.reset_confirm, name="reset_confirm"),
+     path("account/", views.account, name="account"),
+     path("account/password/", views.change_password, name="change_password"),
+-    path("ops/logs/", views.log_viewer, name="logs"),
++    path("ops/logs-8c41f7d2/", views.log_viewer, name="logs"),
+ ]
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "Base64 is an encoding, not encryption: decoding it gives the reset link back. Any signed-in user, including the guest account, can still read the log."
+    diff = '''
+--- a/accounts/views.py
++++ b/accounts/views.py
+@@ -1,3 +1,4 @@
++import base64
+ import logging
+ import secrets
+ from datetime import timedelta
+@@ -47,7 +48,8 @@
+             })
+             send_mail("Your password reset link", body, None, [user.email])
+             audit.info("password reset email sent user=%s to=%s link=%s",
+-                       user.username, user.email, reset_url)
++                       user.username, user.email,
++                       base64.b64encode(reset_url.encode()).decode())
+         # Same answer whether or not the account exists.
+         messages.success(request, "If that account exists, we have emailed it a reset link.")
+         return redirect("accounts:login")
+@@ -99,6 +101,7 @@
+     return render(request, "accounts/change_password.html", {"form": form})
+ 
+ 
++@login_required
+ def log_viewer(request):
+     try:
+         with open(settings.AUDIT_LOG_FILE, encoding="utf-8", errors="replace") as fh:
+'''
+
+    [[stages.fixes.options]]
+    correct = false
+    why = "The `audit` logger is configured with level DEBUG, so a debug line is written exactly like an info line. The link stays in the file and the viewer is still open."
+    diff = '''
+--- a/accounts/views.py
++++ b/accounts/views.py
+@@ -46,8 +46,8 @@
+                 "minutes": int(RESET_LINK_LIFETIME.total_seconds() // 60),
+             })
+             send_mail("Your password reset link", body, None, [user.email])
+-            audit.info("password reset email sent user=%s to=%s link=%s",
+-                       user.username, user.email, reset_url)
++            audit.debug("password reset email sent user=%s to=%s link=%s",
++                        user.username, user.email, reset_url)
+         # Same answer whether or not the account exists.
+         messages.success(request, "If that account exists, we have emailed it a reset link.")
+         return redirect("accounts:login")
+'''

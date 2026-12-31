@@ -1,0 +1,34 @@
+{% extends "helpdesk/base.html" %}
+
+{% block title %}Your dashboard - Helpdesk{% endblock %}
+
+{% block content %}
+  <h1>Your dashboard</h1>
+  <div class="card account">
+    <dl>
+      <dt>Username</dt><dd>{{ user.username }}</dd>
+      <dt>Name</dt><dd>{{ profile.full_name|default:"-" }}</dd>
+      <dt>Phone</dt><dd>{{ profile.phone|default:"-" }}</dd>
+      <dt>Priority support code</dt><dd class="mono">{{ profile.priority_code|default:"-" }}</dd>
+    </dl>
+    <div class="actions">
+      <a class="button" href="{% url 'helpdesk:profile' %}">Edit profile</a>
+    </div>
+  </div>
+
+  <h2>Your tickets</h2>
+  <div class="card">
+    {% if tickets %}
+      <ul class="tickets">
+        {% for ticket in tickets %}
+          <li>
+            <a href="{% url 'helpdesk:ticket_detail' ticket.pk %}">{{ ticket.subject }}</a>
+            <span class="pill">{{ ticket.status }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">You have no open tickets.</p>
+    {% endif %}
+  </div>
+{% endblock %}

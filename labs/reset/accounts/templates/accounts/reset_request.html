@@ -1,0 +1,20 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}Reset your password - Employee portal{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <svg class="glyph" aria-hidden="true"><use href="#i-lock"/></svg>
+    <h1>Reset your password</h1>
+    <p class="muted">Enter your username. We will email a reset token to the address on file.</p>
+    <form method="post" action="{% url 'accounts:reset' %}">
+      {% csrf_token %}
+      <label for="{{ form.username.id_for_label }}">Username</label>
+      {{ form.username }}
+      <div class="actions">
+        <button class="button" type="submit">Send reset token</button>
+        <a href="{% url 'accounts:reset_confirm' %}">I already have a token</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

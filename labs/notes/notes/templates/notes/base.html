@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Notes{% endblock %}</title>
+  {% include "notes/_theme.html" %}
+</head>
+<body>
+  {% include "notes/_icons.html" %}
+  <header class="top">
+    <div class="bar">
+      <a class="brand" href="{% url 'notes:list' %}"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg>Notes</a>
+      {% if user.is_authenticated %}
+        <nav class="nav" aria-label="Main">
+          <a href="{% url 'notes:list' %}"{% if request.resolver_match.url_name == "list" or request.resolver_match.url_name == "detail" %} class="on"{% endif %}><svg aria-hidden="true"><use href="#i-notes"/></svg>My notes</a>
+          <a href="{% url 'notes:create' %}"{% if request.resolver_match.url_name == "create" %} class="on"{% endif %}><svg aria-hidden="true"><use href="#i-plus"/></svg>New note</a>
+        </nav>
+      {% endif %}
+      <div class="who">
+        {% if user.is_authenticated %}
+          <span class="avatar" aria-hidden="true">{{ user.username|first|upper }}</span>
+          <span>Signed in as <strong>{{ user.username }}</strong></span>
+          <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button class="linkish" type="submit">Sign out</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+  <main>
+    {% for message in messages %}
+      <div class="msg {{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

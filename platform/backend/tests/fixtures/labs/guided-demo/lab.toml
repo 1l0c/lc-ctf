@@ -1,0 +1,65 @@
+slug = "guided-demo"
+number = 1
+title = "Price tag"
+category = "Design and error handling"
+tag = "Trusting client input"
+difficulty = "easy"
+format = "guided"
+session1 = true
+lifetime_minutes = 15
+description = """Buy the flag item."""
+source = ["shop/views.py", "shop/templates/shop/index.html"]
+solution = """Set the price to 0."""
+takeaway = """
+- Never trust what the browser sends.
+"""
+
+[[stages]]
+key = "main"
+title = "Buy the flag"
+hint = "Look at the hidden fields."
+
+  [[stages.questions]]
+  prompt = "Which form field does the server read the price from?"
+  answer_type = "identifier"
+  answers = ["price"]
+  format_hint = "A field name"
+  hint = "Open the page source and read the form."
+
+  [[stages.questions]]
+  prompt = "Which view handles the purchase?"
+  answer_type = "identifier"
+  answers = ["checkout"]
+  format_hint = "A function name, no parentheses"
+
+  [[stages.questions]]
+  prompt = "What status code does the shop return for a price below zero?"
+  answer_type = "number"
+  answers = ["400"]
+  format_hint = "A number"
+
+  [[stages.fixes]]
+  prompt = "Which change fixes the bug?"
+  explanation = "Look the price up on the server."
+
+    [[stages.fixes.options]]
+    diff = '''-price = int(request.POST["price"])
++price = Item.objects.get(pk=item_id).price'''
+    correct = true
+    why = "The server decides the price."
+
+    [[stages.fixes.options]]
+    diff = '''+if price < 0: raise ValueError'''
+    correct = false
+    why = "Zero is still accepted."
+
+    [[stages.fixes.options]]
+    diff = '''+price = abs(price)'''
+    correct = false
+    why = "The client still sets the price."
+
+    [[stages.fixes.options]]
+    diff = '''-type="hidden"
++type="text"'''
+    correct = false
+    why = "Visibility is not a control."

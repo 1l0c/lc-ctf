@@ -1,0 +1,48 @@
+{% extends "support/base.html" %}
+{% block content %}
+  <div class="board">
+    <aside class="side">
+  <div class="card">
+    <strong>Your notes ({{ mine|length }})</strong>
+    <ul>
+      {% for note in mine %}
+        <li>Note {{ note.id }} — {{ note.title }}</li>
+      {% endfor %}
+    </ul>
+    <p class="muted">You have {{ mine|length }} saved notes.</p>
+  </div>
+    </aside>
+
+    <section class="chat">
+      <div class="chat-head">
+        <svg class="bot" aria-hidden="true"><use href="#bot"/></svg>
+        <b>Assistant</b>
+      </div>
+      <div class="thread first{% if reply_html %} done{% endif %}">
+        {% if not reply_html %}{% include "support/_hero_art.html" %}{% endif %}
+  <p>Ask the assistant about your saved notes. It can look a note up by its id.</p>
+      </div>
+
+  <form method="post">
+    {% csrf_token %}
+    <label for="message">Your message</label>
+    <textarea id="message" name="message" rows="3"
+              placeholder="e.g. What's in my expense codes note?">{{ message }}</textarea>
+    <button type="submit">Send</button>
+  </form>
+
+  {% if reply_html %}
+      <div class="thread turn">
+        <div class="row me">
+          <span class="avatar" aria-hidden="true">{{ user|slice:":1"|upper }}</span>
+          <p class="bubble">{{ message }}</p>
+        </div>
+        <div class="row">
+          <svg class="bot" aria-hidden="true"><use href="#bot"/></svg>
+    <div class="card reply">{{ reply_html }}</div>
+        </div>
+      </div>
+  {% endif %}
+    </section>
+  </div>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "members/base.html" %}
+
+{% block title %}Create an account - Lunch talks{% endblock %}
+
+{% block content %}
+  <div class="card narrow">
+    <h1>Create an account</h1>
+    <form method="post" action="{% url 'members:signup' %}">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      <label for="{{ form.username.id_for_label }}">Username</label>
+      {{ form.username }}
+      <span class="helptext">{{ form.username.help_text }}</span>
+      {{ form.username.errors }}
+      <label for="{{ form.password.id_for_label }}">Password</label>
+      {{ form.password }}
+      <span class="helptext">At least 8 characters, not a common password.</span>
+      {{ form.password.errors }}
+      <div class="actions">
+        <button class="button" type="submit">Create account</button>
+        <a href="{% url 'members:login' %}">I already have an account</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Team portal{% endblock %}</title>
+  <style>
+    :root {
+      --bg: #f6f7f9; --card: #ffffff; --text: #1d2330; --muted: #5d6677;
+      --line: #dfe3ea; --accent: #2f5bd3; --ok-bg: #e7f5ec; --ok: #1f6b3a;
+      --err-bg: #fbeaea; --err: #8f2424;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text);
+           font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    header { background: var(--card); border-bottom: 1px solid var(--line); }
+    .bar, main { max-width: 860px; margin: 0 auto; padding: 0 16px; }
+    .bar { display: flex; justify-content: space-between; align-items: center; height: 56px; gap: 12px; }
+    .brand { font-weight: 600; color: var(--text); text-decoration: none; }
+    .who { color: var(--muted); font-size: 14px; display: flex; gap: 10px; align-items: center; }
+    .who strong { color: var(--text); }
+    .who form { margin: 0; }
+    .linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--accent);
+               text-decoration: underline; cursor: pointer; }
+    main { padding-top: 24px; padding-bottom: 48px; }
+    h1 { font-size: 24px; margin: 0 0 16px; }
+    h2 { font-size: 18px; margin: 0 0 8px; }
+    .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+    .stack > * + * { margin-top: 16px; }
+    .muted { color: var(--muted); }
+    a { color: var(--accent); }
+    .button { display: inline-block; background: var(--accent); color: #fff; border: 0;
+              border-radius: 6px; padding: 8px 16px; font: inherit; cursor: pointer; text-decoration: none; }
+    label { display: block; margin: 12px 0 4px; font-size: 14px; color: var(--muted); }
+    input[type=text], input[type=password] { width: 100%; max-width: 320px; padding: 6px 8px; font: inherit;
+                          border: 1px solid var(--line); border-radius: 6px; }
+    .actions { margin-top: 16px; display: flex; gap: 12px; align-items: center; }
+    .msg { border-radius: 6px; padding: 10px 14px; margin-bottom: 16px; }
+    .msg.error { background: var(--err-bg); color: var(--err); }
+    .msg.success { background: var(--ok-bg); color: var(--ok); }
+    .badge { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px;
+             background: var(--bg); border: 1px solid var(--line); color: var(--muted); }
+    .hint { background: var(--bg); border: 1px dashed var(--line); border-radius: 6px; padding: 10px 12px; }
+    code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-weight: 500; font-size: 14px; }
+    td.mono { word-break: break-all; }
+  </style>
+  {% include "portal/_theme.html" %}
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <a class="brand" href="{% url 'portal:home' %}">Team portal</a>
+      {% include "portal/_nav.html" %}
+      <div class="who">
+        {% if profile.id %}
+          <span class="avatar">{{ profile.username|slice:":1" }}</span>
+          <span>Signed in as <strong>{{ profile.username }}</strong> <span class="badge">{{ profile.role }}</span></span>
+          <form method="post" action="{% url 'portal:logout' %}">
+            {% csrf_token %}
+            <button class="linkish" type="submit">Sign out</button>
+          </form>
+        {% else %}
+          <span>Browsing as a guest</span>
+          <a href="{% url 'portal:login' %}">Sign in</a>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+  <main>
+    {% for message in messages %}
+      <div class="msg {{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+  {% include "portal/_footer.html" %}
+</body>
+</html>

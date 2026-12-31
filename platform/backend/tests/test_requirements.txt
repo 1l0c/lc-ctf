@@ -1,0 +1,6 @@
+-r ../requirements.txt
+pytest==8.4.2
+pytest-django
+pytest-mock
+pytest-cov
+ruff

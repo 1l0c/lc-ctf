@@ -1,0 +1,25 @@
+{% extends "newsroom/base.html" %}
+{% block content %}
+  <h1>Company news</h1>
+  <div class="row sections">
+    <a href="{% url 'newsroom:list' %}">All</a>
+    {% for team in teams %}<a href="?team={{ team|urlencode }}">{{ team }}</a>{% endfor %}
+  </div>
+  <form class="row search" method="get">
+    <input type="text" name="title__icontains" placeholder="Search titles">
+    <button class="button" type="submit">Search</button>
+  </form>
+  {% if error %}<div class="msg error">{{ error }}</div>{% endif %}
+  <div class="grid">
+    {% for release in releases %}
+      <div class="card">
+        <svg class="art" aria-hidden="true"><use href="#art-{{ release.team|lower }}"/></svg>
+        <h2>{{ release.title }}</h2>
+        <div class="muted">#{{ release.id }} &middot; {{ release.team }} &middot; {{ release.published|date:"j M Y" }}</div>
+        <p>{{ release.summary }}</p>
+      </div>
+    {% empty %}
+      <p class="muted">No releases match.</p>
+    {% endfor %}
+  </div>
+{% endblock %}

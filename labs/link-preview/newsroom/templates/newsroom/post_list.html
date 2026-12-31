@@ -1,0 +1,21 @@
+{% extends "newsroom/base.html" %}
+
+{% block title %}Blog - Newsroom{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+  <h1>Blog</h1>
+  </div>
+  <div class="posts">
+  {% for post in posts %}
+    <article class="card post">
+      <div class="thumb">{% include "newsroom/_art.html" with slug=post.slug only %}</div>
+      <div class="post-body">
+      <h2><a href="{% url 'newsroom:post' post.slug %}">{{ post.title }}</a></h2>
+      <div class="muted">{{ post.published_at|date:"j F Y" }}</div>
+      <p>{{ post.summary }}</p>
+      </div>
+    </article>
+  {% endfor %}
+  </div>
+{% endblock %}
